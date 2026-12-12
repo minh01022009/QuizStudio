@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizStudio — Đài thiên văn ôn tập</title>
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23141923'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23E6B87D' stroke-width='2' stroke-dasharray='4 4' opacity='0.6'/%3E%3Cpath d='M32 15l4.2 12.8L49 32l-12.8 4.2L32 49l-4.2-12.8L15 32l12.8-4.2z' fill='%23E6B87D'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Be Vietnam Pro & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Be Vietnam Pro"', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- KaTeX CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- PDF.js CDN (v3.11.174 UMD) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+
+  <!-- LZ-String CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+
+  <!-- Canvas-Confetti CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+
+  <!-- Cozy Astronomy Styles -->
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="font-sans antialiased selection:bg-[#E6B87D]/25 selection:text-[#F2EFE9] min-h-screen overflow-x-hidden">
+
+  <!-- Custom Wallpaper Background Layer -->
+  <div id="custom-bg-layer" class="hidden fixed inset-0 pointer-events-none z-0 overflow-hidden">
+    <div id="custom-bg-image" class="custom-bg-img"></div>
+    <div id="custom-bg-overlay" class="custom-bg-overlay"></div>
+  </div>
+
+  <!-- Cozy Celestial Ambient Sky (Soft Drifting Nebula + Subtle Twinkling Stars) -->
+  <div id="ambient-bg" class="celestial-canvas">
+    <div class="nebula-glow nebula-1"></div>
+    <div class="nebula-glow nebula-2"></div>
+    <div class="nebula-glow nebula-3"></div>
+    <div class="starfield starfield-sm"></div>
+    <div class="starfield starfield-md"></div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- FOCUS VIEW: INTERACTIVE EXAM PLAYER (Training / Practice) -->
+  <!-- ========================================================= -->
+  <div id="shared-exam-root" class="hidden relative z-20 min-h-screen"></div>
+
+  <!-- ========================================================= -->
+  <!-- MAIN OBSERVATORY APPLICATION SHELL                        -->
+  <!-- ========================================================= -->
+  <div id="studio-root" class="relative z-10 flex flex-col min-h-screen">
+
+    <!-- Hidden File Inputs (Shared across Import & Studio) -->
+    <input id="pdf-file-input" type="file" accept=".pdf,application/pdf,.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple class="hidden" />
+    <input id="camera-file-input" type="file" accept="image/*" capture="environment" multiple class="hidden" />
+
+    <!-- FLOATING PILL NAVBAR (DOCK) -->
+    <div class="floating-nav-wrap">
+      <header class="floating-pill-nav flex items-center justify-between gap-2 sm:gap-4">
+
+        <!-- Brand -->
+        <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 min-w-0 text-left group pl-1">
+          <div id="brand-logo-wrap" class="w-9 h-9 rounded-full bg-[#18202E] border border-[#E6B87D]/30 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
+            <i data-lucide="compass" class="w-4 h-4 text-[#E6B87D]"></i>
+          </div>
+          <div class="min-w-0 hidden sm:block">
+            <div class="flex items-center gap-1.5">
+              <span id="brand-name-text" class="font-semibold tracking-tight text-[#F2EFE9] text-sm truncate max-w-[140px]">QuizStudio</span>
+              <span class="text-[10px] font-mono text-[#98A0B0]">v1.3</span>
+            </div>
+          </div>
+        </button>
+
+        <!-- Center 3-Space Navigation Tabs with Sliding Active Pill -->
+        <nav class="nav-tabs-track" aria-label="Điều hướng không gian làm việc">
+          <div id="nav-active-pill" class="nav-active-pill" style="opacity:0"></div>
+
+          <button type="button" data-nav-view="import" class="nav-tab-btn active">
+            <i data-lucide="orbit" class="w-3.5 h-3.5"></i>
+            <span>Nạp đề</span>
+          </button>
+
+          <button type="button" data-nav-view="studio" class="nav-tab-btn">
+            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+            <span>Biên tập</span>
+            <span id="nav-studio-count" class="nav-count-badge hidden">0</span>
+          </button>
+
+          <button type="button" data-nav-view="library" class="nav-tab-btn">
+            <i data-lucide="book-marked" class="w-3.5 h-3.5"></i>
+            <span>Thư viện</span>
+            <span id="library-count-badge" class="nav-count-badge">0</span>
+          </button>
+        </nav>
+
+        <!-- Right Minimalist Utility Icons -->
+        <div class="flex items-center gap-1.5 pr-0.5">
+          <button id="btn-open-customize" type="button"
+            class="btn-icon w-9 h-9 rounded-full flex items-center justify-center"
+            title="Tùy biến giao diện (Logo, Tên app, Hình nền)">
+            <i data-lucide="palette" class="w-4 h-4 text-[#E6B87D]"></i>
+          </button>
+
+          <button id="btn-open-settings" type="button"
+            class="relative btn-icon w-9 h-9 rounded-full flex items-center justify-center"
+            title="Cài đặt Gemini API Key">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+            <span id="api-key-status-dot" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#E6B87D] ring-2 ring-[#121721]" title="Chưa nhập API Key"></span>
+          </button>
+        </div>
+
+      </header>
+    </div>
+
+    <!-- ======================================================= -->
+    <!-- MAIN VIEWPORT CONTAINER (3 CLEAN SPACES)                -->
+    <!-- ======================================================= -->
+    <div class="flex-1 w-full max-w-[1320px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16">
+
+      <!-- ===================================================== -->
+      <!-- SPACE 1: NẠP ĐỀ (IMPORT — SERENE & AIRY)              -->
+      <!-- ===================================================== -->
+      <section id="view-import" class="view-pane max-w-2xl mx-auto py-4 sm:py-10 space-y-7">
+        <div class="text-center space-y-3">
+          <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-[#F2EFE9] leading-snug">
+            Biến đề thi thành <span class="text-starlight">không gian ôn tập</span>
+          </h1>
+          <p class="text-sm sm:text-[15px] text-[#98A0B0] max-w-lg mx-auto leading-relaxed">
+            Thả file PDF, ảnh chụp đề cương hoặc quét trực tiếp từ camera để tạo đề trắc nghiệm tương tác hỗ trợ công thức KaTeX.
+          </p>
+        </div>
+
+        <!-- Centered Orbital Dropzone -->
+        <div id="pdf-dropzone" class="orbital-dropzone p-9 sm:p-14 text-center cursor-pointer">
+          <div class="orbital-sweep"></div>
+
+          <div class="relative z-10 space-y-6">
+            <!-- Animated Orbital Rings Emblem -->
+            <div class="orbital-emblem">
+              <div class="orbit-ring orbit-ring-outer"><span class="orbit-dot"></span></div>
+              <div class="orbit-ring orbit-ring-inner"><span class="orbit-dot orbit-dot-blue"></span></div>
+              <div class="orbital-core">
+                <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <p class="text-base sm:text-lg font-semibold text-[#F2EFE9]">
+                Kéo thả PDF hoặc ảnh đề cương vào đây
+              </p>
+              <p class="text-xs sm:text-sm text-[#98A0B0]">
+                Hỗ trợ PDF văn bản, PDF scan dạng ảnh và các tệp JPG, PNG, WebP
+              </p>
+            </div>
+
+            <!-- Two Clean Primary Actions -->
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+              <button id="btn-pick-files" type="button"
+                class="btn-gold px-5 py-2.5 rounded-full text-xs sm:text-sm inline-flex items-center gap-2">
+                <i data-lucide="folder-open" class="w-4 h-4"></i>
+                <span>Chọn PDF hoặc Ảnh</span>
+              </button>
+              <button id="btn-capture-camera" type="button"
+                class="btn-celestial px-5 py-2.5 rounded-full text-xs sm:text-sm font-medium inline-flex items-center gap-2">
+                <i data-lucide="camera" class="w-4 h-4 text-[#7BA3C7]"></i>
+                <span>Chụp ảnh đề cương</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Orbital Reading Progress Overlay -->
+          <div id="pdf-progress-container" class="hidden relative z-10 mt-8 pt-6 border-t border-[#FFF8E7]/10 space-y-3 text-left">
+            <div class="flex items-center justify-between text-xs">
+              <span id="pdf-progress-label" class="font-medium text-[#E6B87D] flex items-center gap-2">
+                <span>Đang đọc trang...</span>
+              </span>
+              <span id="pdf-progress-percent" class="font-mono text-[#98A0B0]">0%</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-[#FFF8E7]/10 overflow-hidden">
+              <div id="pdf-progress-bar" class="h-full w-0 rounded-full milky-progress"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quiet Secondary Shortcuts -->
+        <div class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-[#98A0B0]">
+          <button id="btn-open-paste-modal" type="button" class="inline-flex items-center gap-1.5 hover:text-[#E6B87D] transition-colors">
+            <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i>
+            <span>Dán văn bản đề thi</span>
+          </button>
+          <span class="text-[#FFF8E7]/15">•</span>
+          <button id="btn-load-sample" type="button" class="inline-flex items-center gap-1.5 hover:text-[#E6B87D] transition-colors">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>Mở đề mẫu Toán – Lý – Hóa</span>
+          </button>
+        </div>
+
+        <!-- Image Staging Queue (Shown cleanly when images or scanned PDF pages are queued) -->
+        <div id="image-staging-panel" class="hidden cozy-card p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-semibold text-[#F2EFE9]">Các trang ảnh chờ quét</h3>
+                <span id="staging-count-badge" class="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[#E6B87D]/15 text-[#E6B87D]">0 trang</span>
+              </div>
+              <p id="staging-size-summary" class="text-xs text-[#98A0B0] mt-1">Kéo thả để sắp xếp đúng thứ tự trang trước khi quét AI.</p>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button id="btn-staging-add-more" type="button" class="btn-ghost px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                <span>Thêm ảnh</span>
+              </button>
+              <button id="btn-staging-camera-more" type="button" class="btn-ghost px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="camera" class="w-3.5 h-3.5 text-[#7BA3C7]"></i>
+                <span class="hidden sm:inline">Chụp thêm</span>
+              </button>
+              <button id="btn-staging-clear" type="button" class="btn-coral-ghost px-3 py-1.5 rounded-full text-xs font-medium">
+                Xóa hết
+              </button>
+            </div>
+          </div>
+
+          <div id="image-thumbnail-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5"></div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#FFF8E7]/10">
+            <span class="text-xs text-[#98A0B0]">Ảnh tự động nén ≤1600px và chuyển công thức sang LaTeX.</span>
+            <button id="btn-scan-ai-vision" type="button"
+              class="btn-gold px-5 py-2.5 rounded-full text-xs sm:text-sm inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-40 disabled:pointer-events-none">
+              <i data-lucide="scan-eye" class="w-4 h-4"></i>
+              <span>Quét &amp; Giải bằng AI</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Orbital Vision Progress Banner -->
+        <div id="vision-progress-banner" class="hidden cozy-card p-5 border-[#E6B87D]/30 flex items-center gap-4">
+          <div class="orbital-mini-loader"></div>
+          <div class="min-w-0">
+            <div id="vision-progress-title" class="text-sm font-semibold text-[#F2EFE9]">Đang quét ảnh &amp; giải đề bằng AI Vision...</div>
+            <p id="vision-progress-subtitle" class="text-xs text-[#98A0B0] mt-0.5">Đang trích xuất câu hỏi, công thức LaTeX và đáp án chi tiết</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- SPACE 2: BIÊN TẬP (STUDIO — FOCUSED SPLIT WORKSPACE)  -->
+      <!-- ===================================================== -->
+      <section id="view-studio" class="view-pane hidden">
+
+        <!-- Empty Studio State -->
+        <div id="studio-empty-state" class="max-w-lg mx-auto py-16 text-center cozy-card p-10 space-y-5">
+          <div class="w-14 h-14 rounded-2xl mx-auto bg-[#E6B87D]/10 border border-[#E6B87D]/25 flex items-center justify-center text-[#E6B87D]">
+            <i data-lucide="telescope" class="w-6 h-6"></i>
+          </div>
+          <div class="space-y-1.5">
+            <h2 class="text-lg font-semibold text-[#F2EFE9]">Chưa có đề thi nào đang mở</h2>
+            <p class="text-sm text-[#98A0B0] leading-relaxed">
+              Hãy tải lên file PDF, quét ảnh đề cương ở mục Nạp đề hoặc tự thêm câu hỏi đầu tiên ngay bây giờ.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button id="btn-empty-goto-import" type="button" class="btn-gold px-5 py-2.5 rounded-full text-xs sm:text-sm inline-flex items-center gap-2">
+              <i data-lucide="orbit" class="w-4 h-4"></i>
+              <span>Tới không gian Nạp đề</span>
+            </button>
+            <button id="btn-empty-add-first" type="button" class="btn-ghost px-4 py-2.5 rounded-full text-xs sm:text-sm font-medium inline-flex items-center gap-2">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Tạo câu hỏi thủ công</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Studio Split Layout -->
+        <div id="studio-workspace" class="hidden flex flex-col lg:flex-row gap-6 items-start">
+
+          <!-- Left Column: Cozy Sidebar Palette -->
+          <aside class="w-full lg:w-[310px] shrink-0 cozy-card p-5 lg:sticky lg:top-24 space-y-5">
+            <!-- Exam Metadata -->
+            <div class="space-y-3">
+              <div>
+                <label for="exam-title-input" class="block text-[11px] font-medium text-[#98A0B0] mb-1.5">Tên đề thi</label>
+                <input id="exam-title-input" type="text" value="Đề thi trắc nghiệm mới"
+                  placeholder="Nhập tên đề thi..."
+                  class="studio-input w-full text-sm font-medium px-3.5 py-2.5 rounded-2xl" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="exam-duration-input" class="block text-[11px] text-[#98A0B0] mb-1">Thời gian</label>
+                  <div class="relative">
+                    <input id="exam-duration-input" type="number" min="1" max="300" value="45"
+                      class="studio-input w-full text-xs font-mono px-3 py-2 pr-10 rounded-xl" />
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-[#6C7485]">phút</span>
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[11px] text-[#98A0B0] mb-1">Đã có đáp án</label>
+                  <div class="h-[34px] px-3 rounded-xl bg-[#0D1117]/55 border border-[#FFF8E7]/10 flex items-center justify-between text-xs font-mono">
+                    <span id="sidebar-answered-count" class="text-[#7FB086] font-semibold">0</span>
+                    <span class="text-[#6C7485]">/</span>
+                    <span id="sidebar-total-count" class="text-[#98A0B0]">0 câu</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="w-full h-1.5 rounded-full bg-[#FFF8E7]/10 overflow-hidden">
+                <div id="sidebar-progress-bar" class="h-full w-0 rounded-full milky-progress"></div>
+              </div>
+            </div>
+
+            <!-- Palette Filter -->
+            <div class="inline-flex p-1 rounded-2xl bg-[#0D1117]/60 border border-[#FFF8E7]/10 w-full">
+              <button type="button" data-filter="all" class="palette-filter-btn active flex-1 text-[11px] font-medium py-1.5 rounded-xl">Tất cả</button>
+              <button type="button" data-filter="answered" class="palette-filter-btn flex-1 text-[11px] font-medium py-1.5 rounded-xl">Có đáp án</button>
+              <button type="button" data-filter="unanswered" class="palette-filter-btn flex-1 text-[11px] font-medium py-1.5 rounded-xl">Chưa có</button>
+            </div>
+
+            <!-- Question Palette Grid -->
+            <div class="max-h-[38vh] overflow-y-auto pr-1 custom-scrollbar">
+              <div id="question-palette" class="grid grid-cols-6 sm:grid-cols-8 lg:grid-cols-5 gap-1.5"></div>
+            </div>
+
+            <!-- Primary Self-Study CTA & Quick Actions -->
+            <div class="space-y-2.5 pt-3 border-t border-[#FFF8E7]/10">
+              <button id="btn-preview-exam" type="button" disabled
+                class="btn-gold w-full py-3 px-4 rounded-2xl text-xs sm:text-sm inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none">
+                <i data-lucide="play" class="w-4 h-4"></i>
+                <span>Bắt đầu ôn tập</span>
+              </button>
+
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-save-library" type="button" disabled
+                  class="btn-ghost py-2 px-3 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+                  <i data-lucide="bookmark-plus" class="w-3.5 h-3.5 text-[#E6B87D]"></i>
+                  <span>Lưu thư viện</span>
+                </button>
+                <button id="btn-add-question" type="button"
+                  class="btn-ghost py-2 px-3 rounded-xl text-xs font-medium inline-flex items-center justify-center gap-1.5">
+                  <i data-lucide="plus" class="w-3.5 h-3.5 text-[#7BA3C7]"></i>
+                  <span>Thêm câu</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Right Column: Clean Question Stream -->
+          <main class="flex-1 min-w-0 space-y-5 w-full">
+            <!-- Minimalist Studio Action Bar -->
+            <div class="cozy-card px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span id="editor-count-badge" class="text-sm font-semibold text-[#F2EFE9]">0 câu hỏi</span>
+                <span id="editor-source-badge" class="hidden text-xs text-[#98A0B0] truncate max-w-[200px]"></span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-bulk-answer" type="button" disabled
+                  class="btn-ghost px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+                  <i data-lucide="list-checks" class="w-3.5 h-3.5 text-[#7BA3C7]"></i>
+                  <span>Nhập đáp án</span>
+                </button>
+
+                <button id="btn-ai-solve" type="button" disabled
+                  class="btn-celestial px-3.5 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#E6B87D]"></i>
+                  <span>Giải bằng AI</span>
+                </button>
+
+                <button id="btn-share-link" type="button" disabled
+                  class="btn-ghost px-3 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+                  <i data-lucide="link-2" class="w-3.5 h-3.5 text-[#7BA3C7]"></i>
+                  <span class="hidden sm:inline">Chia sẻ</span>
+                </button>
+
+                <button id="btn-export-html" type="button" disabled
+                  class="btn-sage px-3.5 py-1.5 rounded-full text-xs inline-flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>Xuất HTML</span>
+                </button>
+
+                <button id="btn-toggle-raw-log" type="button" class="hidden btn-icon w-8 h-8 rounded-full flex items-center justify-center" title="Xem văn bản PDF thô">
+                  <i data-lucide="file-code" class="w-3.5 h-3.5"></i>
+                </button>
+
+                <button id="btn-clear-all" type="button" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center hover:text-[#D97777]" title="Xóa đề đang mở">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Orbital AI Solving Progress Banner -->
+            <div id="ai-progress-banner" class="hidden cozy-card p-5 border-[#E6B87D]/30 flex items-center gap-4">
+              <div class="orbital-mini-loader"></div>
+              <div class="min-w-0">
+                <div id="ai-progress-title" class="text-sm font-semibold text-[#F2EFE9]">Đang gửi toàn bộ đề thi tới Gemini AI...</div>
+                <p id="ai-progress-subtitle" class="text-xs text-[#98A0B0] mt-0.5">Đang suy luận và tổng hợp lời giải có cấu trúc JSON</p>
+              </div>
+            </div>
+
+            <!-- Question Cards List -->
+            <div id="questions-list" class="space-y-4"></div>
+          </main>
+
+        </div>
+      </section>
+
+      <!-- ===================================================== -->
+      <!-- SPACE 3: THƯ VIỆN (LIBRARY — CARD GRID)               -->
+      <!-- ===================================================== -->
+      <section id="view-library" class="view-pane hidden max-w-5xl mx-auto space-y-6">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div class="space-y-1">
+            <h2 class="text-2xl font-bold tracking-tight text-[#F2EFE9]">Thư viện đề của tôi</h2>
+            <p class="text-sm text-[#98A0B0]">Lưu trữ vĩnh viễn trên thiết bị — mở lại ôn tập tức thì bất cứ lúc nào.</p>
+          </div>
+
+          <button id="btn-library-save-current" type="button"
+            class="hidden btn-gold px-4 py-2.5 rounded-full text-xs sm:text-sm inline-flex items-center gap-2">
+            <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+            <span>Lưu đề đang biên tập</span>
+          </button>
+        </div>
+
+        <div id="library-list-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: CÀI ĐẶT GEMINI API KEY                             -->
+  <!-- ========================================================= -->
+  <div id="modal-settings" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-md p-6 sm:p-7 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[#E6B87D]/15 border border-[#E6B87D]/30 flex items-center justify-center text-[#E6B87D]">
+            <i data-lucide="key-round" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-[#F2EFE9]">Cài đặt Gemini API Key</h3>
+            <p class="text-xs text-[#98A0B0]">Lưu cục bộ an toàn trên trình duyệt của bạn</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modal-settings" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div>
+          <label for="gemini-api-key-input" class="block text-xs font-medium text-[#98A0B0] mb-1.5">Google AI Studio API Key</label>
+          <div class="relative">
+            <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="AIzaSy..."
+              class="studio-input w-full text-sm font-mono px-3.5 py-2.5 pr-10 rounded-2xl" />
+            <button id="btn-toggle-key-visibility" type="button"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-[#98A0B0] hover:text-[#F2EFE9] p-1" title="Hiện / Ẩn API Key">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-[#0D1117]/55 border border-[#FFF8E7]/10 p-3.5 text-xs text-[#98A0B0] space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span>Model chính:</span>
+            <code class="font-mono text-[#E6B87D]">gemini-4-hydrogen</code>
+          </div>
+          <div class="flex items-center justify-between">
+            <span>Model dự phòng:</span>
+            <code class="font-mono text-[#7BA3C7]">gemini-3.8-flash</code>
+          </div>
+          <p class="text-[11px] text-[#6C7485] pt-1.5 border-t border-[#FFF8E7]/10">
+            Hỗ trợ tự nhận Key nếu mở đường dẫn kèm <code class="font-mono text-[#98A0B0]">#key=...</code>
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <button id="btn-delete-api-key" type="button" class="btn-coral-ghost px-3.5 py-2 rounded-full text-xs font-medium">
+          Xóa Key
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" data-close-modal="modal-settings" class="btn-ghost px-4 py-2 rounded-full text-xs font-medium">
+            Hủy
+          </button>
+          <button id="btn-save-api-key" type="button" class="btn-gold px-5 py-2 rounded-full text-xs">
+            Lưu cài đặt
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: TÙY BIẾN GIAO DIỆN (CUSTOMIZE)                     -->
+  <!-- ========================================================= -->
+  <div id="modal-customize" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="p-6 border-b border-[#FFF8E7]/10 flex items-start justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[#E6B87D]/15 border border-[#E6B87D]/30 flex items-center justify-center text-[#E6B87D]">
+            <i data-lucide="palette" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-[#F2EFE9]">Tùy biến giao diện</h3>
+            <p class="text-xs text-[#98A0B0]">Cá nhân hóa tên ứng dụng, Logo, Favicon &amp; Hình nền</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modal-customize" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-6 custom-scrollbar">
+        <!-- App Name & Logo -->
+        <div class="space-y-3.5">
+          <div class="text-xs font-semibold text-[#E6B87D]">Tên ứng dụng &amp; Logo</div>
+
+          <div>
+            <label for="custom-app-name" class="block text-xs text-[#98A0B0] mb-1.5">Tên hiển thị</label>
+            <input id="custom-app-name" type="text" maxlength="48" placeholder="QuizStudio"
+              class="studio-input w-full text-sm px-3.5 py-2.5 rounded-2xl" />
+          </div>
+
+          <div class="flex items-center gap-4 p-4 rounded-2xl bg-[#0D1117]/50 border border-[#FFF8E7]/10">
+            <div id="custom-logo-preview" class="w-12 h-12 rounded-full bg-[#18202E] border border-[#E6B87D]/30 flex items-center justify-center overflow-hidden shrink-0">
+              <i data-lucide="compass" class="w-5 h-5 text-[#E6B87D]"></i>
+            </div>
+            <div class="flex-1 min-w-0 space-y-2">
+              <div class="text-xs font-medium text-[#F2EFE9]">Logo góc trái &amp; tự động đổi Favicon</div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="custom-logo-input" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon" class="hidden" />
+                <button id="btn-upload-logo" type="button" class="btn-ghost px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>Tải ảnh Logo</span>
+                </button>
+                <button id="btn-clear-logo" type="button" class="btn-coral-ghost px-3 py-1.5 rounded-full text-xs font-medium">
+                  Xóa Logo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background Wallpaper -->
+        <div class="space-y-3.5 pt-4 border-t border-[#FFF8E7]/10">
+          <div class="text-xs font-semibold text-[#E6B87D]">Hình nền (Background)</div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="custom-bg-url-input" type="url" placeholder="Dán link ảnh nền (https://...) hoặc tải từ máy"
+              class="studio-input flex-1 text-xs px-3.5 py-2.5 rounded-2xl" />
+            <div class="flex items-center gap-2 shrink-0">
+              <input id="custom-bg-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" />
+              <button id="btn-upload-bg" type="button" class="btn-ghost px-3.5 py-2.5 rounded-2xl text-xs font-medium inline-flex items-center gap-1.5">
+                <i data-lucide="image-plus" class="w-3.5 h-3.5 text-[#7BA3C7]"></i>
+                <span>Tải ảnh</span>
+              </button>
+              <button id="btn-clear-bg" type="button" class="btn-coral-ghost px-3 py-2.5 rounded-2xl text-xs font-medium" title="Gỡ hình nền">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="custom-bg-preview-wrap" class="hidden relative h-24 rounded-2xl overflow-hidden border border-[#FFF8E7]/15">
+            <div id="custom-bg-preview-img" class="absolute inset-0 bg-cover bg-center"></div>
+            <div id="custom-bg-preview-overlay" class="absolute inset-0 flex items-center justify-center">
+              <span class="px-3.5 py-1.5 rounded-full bg-[#161B26]/70 backdrop-blur-md border border-[#FFF8E7]/15 text-[11px] font-medium text-[#F2EFE9]">Xem trước độ mờ &amp; lớp phủ</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <label for="custom-bg-blur" class="text-[#98A0B0]">Độ mờ (Blur)</label>
+                <span id="custom-bg-blur-val" class="font-mono text-[#E6B87D]">6px</span>
+              </div>
+              <input id="custom-bg-blur" type="range" min="0" max="24" step="1" value="6" class="studio-slider w-full" />
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs">
+                <label for="custom-bg-opacity" class="text-[#98A0B0]">Độ tối lớp phủ</label>
+                <span id="custom-bg-opacity-val" class="font-mono text-[#E6B87D]">72%</span>
+              </div>
+              <input id="custom-bg-opacity" type="range" min="0" max="95" step="1" value="72" class="studio-slider w-full" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Embed in Exported HTML -->
+        <label class="flex items-start gap-3 p-4 rounded-2xl bg-[#E6B87D]/[0.07] border border-[#E6B87D]/25 cursor-pointer select-none">
+          <input id="custom-embed-export" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded accent-[#E6B87D]" />
+          <div>
+            <div class="text-xs font-semibold text-[#F2EFE9]">Nhúng luôn Logo &amp; Hình nền này vào file HTML khi xuất</div>
+            <p class="text-[11px] text-[#98A0B0] mt-0.5">File HTML độc lập tải về sẽ mang trọn vẹn phong cách và nhận diện của riêng bạn.</p>
+          </div>
+        </label>
+      </div>
+
+      <div class="p-5 border-t border-[#FFF8E7]/10 flex items-center justify-between gap-2 shrink-0">
+        <button id="btn-reset-customize" type="button" class="btn-coral-ghost px-3.5 py-2 rounded-full text-xs font-medium inline-flex items-center gap-1.5">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>Khôi phục mặc định</span>
+        </button>
+        <button type="button" data-close-modal="modal-customize" class="btn-gold px-5 py-2 rounded-full text-xs">
+          Hoàn tất
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: NHẬP NHANH CHUỖI ĐÁP ÁN                            -->
+  <!-- ========================================================= -->
+  <div id="modal-bulk-answer" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-lg p-6 sm:p-7 space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[#7FB086]/15 border border-[#7FB086]/30 flex items-center justify-center text-[#7FB086]">
+            <i data-lucide="list-checks" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-[#F2EFE9]">Nhập nhanh chuỗi đáp án</h3>
+            <p class="text-xs text-[#98A0B0]">Gõ liền <code class="font-mono text-[#E6B87D]">ABCD...</code> hoặc dán <code class="font-mono text-[#E6B87D]">1.A 2.B 3.C</code></p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modal-bulk-answer" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3.5">
+        <div class="flex items-center justify-between gap-3">
+          <label for="bulk-start-index" class="text-xs text-[#98A0B0]">Bắt đầu điền từ câu số:</label>
+          <input id="bulk-start-index" type="number" min="1" value="1"
+            class="studio-input w-20 text-xs font-mono text-center px-2.5 py-1.5 rounded-xl" />
+        </div>
+
+        <textarea id="bulk-answer-textarea" rows="4" placeholder="Ví dụ: ABCDDABCAB hoặc 1.A 2.B 3.C 4.D..."
+          class="studio-input w-full text-sm font-mono uppercase px-4 py-3 rounded-2xl resize-none"></textarea>
+
+        <div class="rounded-2xl bg-[#0D1117]/55 border border-[#FFF8E7]/10 p-3.5">
+          <div class="flex items-center justify-between text-[11px] text-[#98A0B0] mb-2">
+            <span>Xem trước ánh xạ</span>
+            <span id="bulk-parsed-count" class="font-mono text-[#7FB086]">0 đáp án hợp lệ</span>
+          </div>
+          <div id="bulk-preview-chips" class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto custom-scrollbar text-[11px] font-mono">
+            <span class="text-[#6C7485]">Chưa có ký tự A/B/C/D nào...</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="modal-bulk-answer" class="btn-ghost px-4 py-2 rounded-full text-xs font-medium">
+          Hủy
+        </button>
+        <button id="btn-apply-bulk-answer" type="button" class="btn-gold px-5 py-2 rounded-full text-xs">
+          Áp dụng hàng loạt
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: DÁN VĂN BẢN ĐỀ THI                                 -->
+  <!-- ========================================================= -->
+  <div id="modal-paste-text" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-2xl p-6 sm:p-7 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-[#F2EFE9]">Dán văn bản đề thi trắc nghiệm</h3>
+          <p class="text-xs text-[#98A0B0]">Tự động tách Câu 1:, Câu 1., Bài 1:, đáp án A. B. C. D. và bảng đáp án cuối bài.</p>
+        </div>
+        <button type="button" data-close-modal="modal-paste-text" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <textarea id="paste-exam-textarea" rows="12"
+        placeholder="Câu 1: Giá trị của $\int_0^1 x^2 dx$ bằng:&#10;A. $\frac{1}{2}$&#10;B. $\frac{1}{3}$&#10;C. $\frac{1}{4}$&#10;D. $1$&#10;&#10;ĐÁP ÁN: 1.B"
+        class="studio-input w-full text-xs font-mono leading-relaxed px-4 py-3 rounded-2xl custom-scrollbar"></textarea>
+
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="modal-paste-text" class="btn-ghost px-4 py-2 rounded-full text-xs font-medium">
+          Hủy
+        </button>
+        <button id="btn-parse-pasted-text" type="button" class="btn-gold px-5 py-2 rounded-full text-xs">
+          Phân tích câu hỏi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: LINK CHIA SẺ (#quiz=...)                           -->
+  <!-- ========================================================= -->
+  <div id="modal-share-link" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-lg p-6 sm:p-7 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[#7BA3C7]/15 border border-[#7BA3C7]/30 flex items-center justify-center text-[#7BA3C7]">
+            <i data-lucide="share-2" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-semibold text-[#F2EFE9]">Link chia sẻ bài thi</h3>
+            <p class="text-xs text-[#98A0B0]">Dữ liệu đề thi đã được nén LZ-String trực tiếp vào URL</p>
+          </div>
+        </div>
+        <button type="button" data-close-modal="modal-share-link" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div class="flex items-center gap-2">
+          <input id="share-link-input" type="text" readonly
+            class="studio-input flex-1 text-xs font-mono px-3.5 py-2.5 rounded-2xl text-[#E6B87D]" />
+          <button id="btn-copy-share-link" type="button"
+            class="btn-gold px-4 py-2.5 rounded-2xl text-xs inline-flex items-center gap-1.5 shrink-0">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Sao chép</span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-[11px] text-[#98A0B0] px-1">
+          <span id="share-link-stats">Độ dài URL: 0 ký tự</span>
+          <a id="share-link-open-tab" href="#" target="_blank" rel="noopener"
+            class="text-[#E6B87D] hover:underline inline-flex items-center gap-1 font-medium">
+            <span>Mở thử trong tab mới</span>
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        </div>
+
+        <div id="share-link-warning" class="hidden rounded-2xl bg-[#E6B87D]/10 border border-[#E6B87D]/30 p-3.5 text-xs text-[#F2EFE9]">
+          URL khá dài do đề có nhiều câu hỏi hoặc lời giải chi tiết. Hãy dùng nút <strong>Xuất HTML</strong> để gửi nguyên vẹn qua tin nhắn.
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end pt-1">
+        <button type="button" data-close-modal="modal-share-link" class="btn-ghost px-4 py-2 rounded-full text-xs font-medium">
+          Đóng
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: VĂN BẢN PDF THÔ                                    -->
+  <!-- ========================================================= -->
+  <div id="modal-raw-text" class="modal-backdrop hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-3xl p-6 sm:p-7 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-base font-semibold text-[#F2EFE9]">Văn bản trích xuất thô từ PDF</h3>
+          <p class="text-xs text-[#98A0B0]">Chỉnh sửa nhanh nếu PDF bị lỗi xuống dòng rồi phân tích lại.</p>
+        </div>
+        <button type="button" data-close-modal="modal-raw-text" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <textarea id="raw-pdf-textarea" rows="16"
+        class="studio-input w-full text-xs font-mono leading-relaxed px-4 py-3 rounded-2xl custom-scrollbar"></textarea>
+
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" data-close-modal="modal-raw-text" class="btn-ghost px-4 py-2 rounded-full text-xs font-medium">
+          Đóng
+        </button>
+        <button id="btn-reparse-raw-text" type="button" class="btn-gold px-5 py-2 rounded-full text-xs">
+          Phân tích lại
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack (Positioned cleanly above the Soundscape pill) -->
+  <div id="toast-container" class="fixed bottom-20 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- COZY SOUNDSCAPE & MUSIC PLAYER (PERSISTENT ACROSS VIEWS)  -->
+  <!-- ========================================================= -->
+  <div id="cozy-sound-widget" class="sound-widget-wrap">
+
+    <!-- Expandable Cozy Glass Control Panel (Stays mounted so YouTube never pauses when collapsed) -->
+    <div id="sound-panel" class="sound-panel" role="dialog" aria-label="Không gian âm thanh">
+      <!-- Panel Header -->
+      <div class="px-5 py-4 border-b border-[#FFF8E7]/10 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-full bg-[#E6B87D]/15 border border-[#E6B87D]/30 flex items-center justify-center text-[#E6B87D] shrink-0">
+            <i data-lucide="headphones" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-[#F2EFE9]">Không gian âm thanh</div>
+            <div class="text-[10px] text-[#98A0B0]">Phát xuyên suốt khi ôn tập</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="sound-btn-quick-mute" type="button" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center" title="Tắt tiếng nhanh">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5 text-[#E6B87D]"></i>
+          </button>
+          <button id="sound-btn-close" type="button" class="btn-icon w-8 h-8 rounded-full flex items-center justify-center" title="Thu gọn">
+            <i data-lucide="chevron-down" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Source Tabs -->
+      <div class="px-4 pt-3.5 pb-2">
+        <div class="grid grid-cols-3 p-1 rounded-full bg-[#0D1117]/65 border border-[#FFF8E7]/10">
+          <button type="button" data-sound-tab="ambient" class="sound-tab-btn active">Không gian</button>
+          <button type="button" data-sound-tab="local" class="sound-tab-btn">Nhạc máy</button>
+          <button type="button" data-sound-tab="youtube" class="sound-tab-btn">YouTube</button>
+        </div>
+      </div>
+
+      <!-- TAB 1: PROCEDURAL AMBIENT MIXER (OFFLINE 0 KB) -->
+      <div data-sound-pane="ambient" class="px-5 pb-5 pt-2 space-y-3.5">
+        <div class="space-y-2.5">
+          <!-- Channel 1: Rain -->
+          <div data-amb-row="rain" class="amb-channel-row">
+            <button type="button" data-amb-toggle="rain" class="amb-ch-btn" title="Bật/tắt Mưa đêm">
+              <i data-lucide="cloud-rain" class="w-3.5 h-3.5"></i>
+              <span>Mưa đêm</span>
+            </button>
+            <input type="range" min="0" max="100" value="0" data-amb-slider="rain" class="studio-slider flex-1" aria-label="Âm lượng Mưa đêm" />
+            <span data-amb-val="rain" class="text-[10px] font-mono text-[#98A0B0] w-8 text-right">0%</span>
+          </div>
+
+          <!-- Channel 2: Deep Space Drone -->
+          <div data-amb-row="space" class="amb-channel-row">
+            <button type="button" data-amb-toggle="space" class="amb-ch-btn" title="Bật/tắt Không gian dịu">
+              <i data-lucide="orbit" class="w-3.5 h-3.5"></i>
+              <span>Không gian</span>
+            </button>
+            <input type="range" min="0" max="100" value="0" data-amb-slider="space" class="studio-slider flex-1" aria-label="Âm lượng Không gian dịu" />
+            <span data-amb-val="space" class="text-[10px] font-mono text-[#98A0B0] w-8 text-right">0%</span>
+          </div>
+
+          <!-- Channel 3: Brown Noise -->
+          <div data-amb-row="brown" class="amb-channel-row">
+            <button type="button" data-amb-toggle="brown" class="amb-ch-btn" title="Bật/tắt Brown Noise">
+              <i data-lucide="waves" class="w-3.5 h-3.5"></i>
+              <span>Brown Noise</span>
+            </button>
+            <input type="range" min="0" max="100" value="0" data-amb-slider="brown" class="studio-slider flex-1" aria-label="Âm lượng Brown Noise" />
+            <span data-amb-val="brown" class="text-[10px] font-mono text-[#98A0B0] w-8 text-right">0%</span>
+          </div>
+
+          <!-- Channel 4: Night Wind -->
+          <div data-amb-row="wind" class="amb-channel-row">
+            <button type="button" data-amb-toggle="wind" class="amb-ch-btn" title="Bật/tắt Gió nhẹ">
+              <i data-lucide="wind" class="w-3.5 h-3.5"></i>
+              <span>Gió nhẹ</span>
+            </button>
+            <input type="range" min="0" max="100" value="0" data-amb-slider="wind" class="studio-slider flex-1" aria-label="Âm lượng Gió nhẹ" />
+            <span data-amb-val="wind" class="text-[10px] font-mono text-[#98A0B0] w-8 text-right">0%</span>
+          </div>
+        </div>
+
+        <!-- Master Volume & Quick Presets -->
+        <div class="pt-3 border-t border-[#FFF8E7]/10 space-y-3">
+          <div class="flex items-center gap-2.5">
+            <span class="text-[11px] font-medium text-[#98A0B0] shrink-0">Âm lượng tổng</span>
+            <input id="amb-master-vol" type="range" min="0" max="100" value="70" class="studio-slider flex-1" aria-label="Âm lượng tổng" />
+            <span id="amb-master-val" class="text-[11px] font-mono text-[#E6B87D] w-8 text-right">70%</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="amb-preset-cozy" type="button" class="btn-celestial py-1.5 px-3 rounded-full text-[11px] font-medium inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="moon-star" class="w-3 h-3 text-[#E6B87D]"></i>
+              <span>Đêm mưa dịu</span>
+            </button>
+            <button id="amb-preset-stop" type="button" class="btn-ghost py-1.5 px-3 rounded-full text-[11px] font-medium inline-flex items-center justify-center gap-1.5">
+              <i data-lucide="volume-x" class="w-3 h-3"></i>
+              <span>Tắt tất cả</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: LOCAL AUDIO PLAYER -->
+      <div data-sound-pane="local" class="hidden px-5 pb-5 pt-2 space-y-3.5">
+        <input id="local-audio-input" type="file" accept=".mp3,.wav,.m4a,.ogg,audio/*" multiple class="hidden" />
+
+        <!-- Now Playing Box -->
+        <div class="rounded-2xl bg-[#0D1117]/55 border border-[#FFF8E7]/10 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div id="local-now-title" class="text-xs font-semibold text-[#F2EFE9] truncate">Chưa chọn bản nhạc nào</div>
+              <div id="local-now-meta" class="text-[10px] text-[#98A0B0] mt-0.5">Hỗ trợ .mp3, .wav, .m4a, .ogg</div>
+            </div>
+            <button id="local-btn-add" type="button" class="btn-gold px-3 py-1.5 rounded-full text-[11px] inline-flex items-center gap-1 shrink-0">
+              <i data-lucide="plus" class="w-3 h-3"></i>
+              <span>Thêm nhạc</span>
+            </button>
+          </div>
+
+          <!-- Seek Bar -->
+          <div class="space-y-1">
+            <input id="local-seek-bar" type="range" min="0" max="1000" value="0" class="studio-slider w-full" aria-label="Tiến độ bài hát" />
+            <div class="flex items-center justify-between text-[10px] font-mono text-[#6C7485]">
+              <span id="local-cur-time">00:00</span>
+              <span id="local-dur-time">00:00</span>
+            </div>
+          </div>
+
+          <!-- Playback Controls -->
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <button id="local-btn-loop" type="button" class="sound-ctrl-btn is-active" title="Lặp danh sách">
+              <i data-lucide="repeat" class="w-3.5 h-3.5"></i>
+            </button>
+
+            <div class="flex items-center gap-2">
+              <button id="local-btn-prev" type="button" disabled class="sound-ctrl-btn disabled:opacity-35" title="Bài trước">
+                <i data-lucide="skip-back" class="w-3.5 h-3.5"></i>
+              </button>
+              <button id="local-btn-play" type="button" disabled class="btn-gold w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-35" title="Phát / Tạm dừng">
+                <i data-lucide="play" class="w-4 h-4"></i>
+              </button>
+              <button id="local-btn-next" type="button" disabled class="sound-ctrl-btn disabled:opacity-35" title="Bài tiếp theo">
+                <i data-lucide="skip-forward" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-1.5 w-20">
+              <i data-lucide="volume-1" class="w-3.5 h-3.5 text-[#98A0B0] shrink-0"></i>
+              <input id="local-vol-slider" type="range" min="0" max="100" value="80" class="studio-slider w-full" aria-label="Âm lượng nhạc cá nhân" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Playlist -->
+        <div id="local-playlist" class="max-h-36 overflow-y-auto space-y-1 pr-0.5 custom-scrollbar"></div>
+      </div>
+
+      <!-- TAB 3: YOUTUBE EMBEDDED MUSIC -->
+      <div data-sound-pane="youtube" class="yt-pane-hidden px-5 pb-5 pt-2 space-y-3">
+        <div id="yt-file-notice" class="hidden rounded-2xl bg-[#E6B87D]/10 border border-[#E6B87D]/30 px-3.5 py-2.5 text-[11px] leading-relaxed text-[#F6DFBC]">
+          YouTube yêu cầu chạy qua localhost hoặc web (HTTPS) để phát nhúng — hãy dùng Ambient/Nhạc máy khi mở file offline.
+        </div>
+
+        <div class="flex items-center gap-2">
+          <input id="yt-url-input" type="url" placeholder="Dán link YouTube (lofi, piano...)"
+            class="studio-input flex-1 text-xs px-3 py-2 rounded-full" />
+          <button id="yt-btn-load" type="button" class="btn-gold px-3.5 py-2 rounded-full text-xs shrink-0">
+            Phát
+          </button>
+        </div>
+
+        <div id="yt-empty-hint" class="rounded-2xl bg-[#0D1117]/45 border border-[#FFF8E7]/10 p-4 text-center space-y-1">
+          <div class="text-xs font-medium text-[#F2EFE9]">Phát nhạc nền YouTube trực tiếp</div>
+          <p class="text-[11px] text-[#98A0B0]">Dán đường dẫn youtube.com hoặc youtu.be — nhạc vẫn tiếp tục phát khi thu gọn cửa sổ.</p>
+        </div>
+
+        <div id="yt-player-wrap" class="hidden rounded-2xl overflow-hidden border border-[#FFF8E7]/15 bg-black">
+          <div id="yt-player-mount" class="w-full min-h-[148px]"></div>
+        </div>
+
+        <div id="yt-controls-bar" class="hidden flex items-center justify-between gap-2">
+          <button id="yt-btn-playpause" type="button" class="btn-celestial px-3.5 py-1.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5">
+            <i data-lucide="play" class="w-3.5 h-3.5"></i>
+            <span>Phát nhạc</span>
+          </button>
+          <span id="yt-status-text" class="text-[11px] text-[#98A0B0] truncate flex-1 text-center"></span>
+          <button id="yt-btn-clear" type="button" class="btn-coral-ghost px-2.5 py-1.5 rounded-full text-[11px]" title="Đóng video YouTube">
+            Gỡ
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Collapsed Pill Trigger -->
+    <button id="sound-pill-toggle" type="button" aria-expanded="false" class="sound-pill-trigger">
+      <span id="sound-pill-wave" class="sound-wave-bars" aria-hidden="true">
+        <i></i><i></i><i></i><i></i>
+      </span>
+      <span id="sound-pill-status" class="text-xs font-medium text-[#F2EFE9] max-w-[136px] truncate">Âm thanh</span>
+    </button>
+
+  </div>
+
+  <!-- App Modules -->
+  <script src="quiz-template.js"></script>
+  <script src="soundscape.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
