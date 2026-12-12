@@ -30,6 +30,20 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Add Android Camera permission to AndroidManifest.xml
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          if ! grep -q 'android.permission.CAMERA' "$MANIFEST"; then
+            node -e '
+              const fs = require("fs");
+              const file = "android/app/src/main/AndroidManifest.xml";
+              const xml = fs.readFileSync(file, "utf8");
+              const updated = xml.replace("<application", "    <uses-permission android:name=\"android.permission.CAMERA\" />\n    <application");
+              fs.writeFileSync(file, updated, "utf8");
+            '
+          fi
+          grep -n 'android.permission.CAMERA' "$MANIFEST"
+
       - name: Build Debug APK
         working-directory: android
         run: |
@@ -62,6 +76,16 @@ jobs:
         run: |
           npx cap add ios
           npx cap sync ios
+
+      - name: Add iOS Camera and Photo Library permissions to Info.plist
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription QuizStudio cần quyền Camera để chụp ảnh đề thi và quét câu hỏi bằng AI." "$PLIST" \
+            || /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string QuizStudio cần quyền Camera để chụp ảnh đề thi và quét câu hỏi bằng AI." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription QuizStudio cần quyền Thư viện ảnh để chọn ảnh đề thi và tùy biến hình nền." "$PLIST" \
+            || /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string QuizStudio cần quyền Thư viện ảnh để chọn ảnh đề thi và tùy biến hình nền." "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription QuizStudio cần quyền lưu ảnh vào thư viện." "$PLIST" \
+            || /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string QuizStudio cần quyền lưu ảnh vào thư viện." "$PLIST"
 
       - name: Build unsigned iOS app with xcodebuild
         run: |
