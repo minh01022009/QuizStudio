@@ -166,6 +166,9 @@
 .ex-bg-layer {
   position: fixed;
   inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
@@ -174,9 +177,12 @@
 .ex-bg-img {
   position: absolute;
   inset: -24px;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
   background-size: cover;
-  background-position: center;
+  background-position: center center;
   background-repeat: no-repeat;
+  object-fit: cover;
   transform: scale(1.04);
 }
 
@@ -190,6 +196,7 @@
   position: relative;
   z-index: 1;
   min-height: 100vh;
+  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
 }
 
 .ex-header {
@@ -197,6 +204,7 @@
   border-bottom: 1px solid var(--ex-border);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 
 .ex-card {
@@ -679,6 +687,13 @@
 @keyframes exSlidePrev {
   from { opacity: 0; transform: translateX(-26px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+@media (max-width: 639px) {
+  .ex-modal-box {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2056,7 +2071,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${safeTitle} — ${safeAppName}</title>
   ${faviconTag}
   <link rel="preconnect" href="https://fonts.googleapis.com" />

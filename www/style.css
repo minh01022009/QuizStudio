@@ -145,12 +145,21 @@ body.has-custom-bg .celestial-canvas {
 }
 
 /* Custom Background Wallpaper Layer */
+#custom-bg-layer {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+}
+
 .custom-bg-img {
   position: absolute;
   inset: -28px;
+  width: calc(100% + 56px);
+  height: calc(100% + 56px);
   background-size: cover;
-  background-position: center;
+  background-position: center center;
   background-repeat: no-repeat;
+  object-fit: cover;
   transform: scale(1.04);
   transition: filter 0.16s var(--ease-celestial);
 }
@@ -162,14 +171,22 @@ body.has-custom-bg .celestial-canvas {
 }
 
 /* ==========================================================================
-   FLOATING PILL NAVBAR (OBSERVATORY DOCK)
+   FLOATING PILL NAVBAR (OBSERVATORY DOCK) & SAFE AREA
    ========================================================================== */
+#studio-root {
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
 .floating-nav-wrap {
   position: sticky;
-  top: 14px;
+  top: 0;
   z-index: 40;
-  padding: 0 16px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) 0 max(12px, env(safe-area-inset-left, 0px));
   pointer-events: none;
+}
+
+.toast-stack {
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
 }
 
 .floating-pill-nav {
@@ -936,8 +953,8 @@ button:active:not(:disabled),
    ========================================================================== */
 .sound-widget-wrap {
   position: fixed;
-  right: 20px;
-  bottom: 20px;
+  right: calc(18px + env(safe-area-inset-right, 0px));
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   z-index: 60;
   display: flex;
   flex-direction: column;
@@ -1009,7 +1026,10 @@ button:active:not(:disabled),
 
 /* Smooth Expandable Glass Panel (opacity/transform keeps YouTube iframe alive!) */
 .sound-panel {
-  width: min(352px, calc(100vw - 32px));
+  width: min(352px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 110px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
   border-radius: 24px;
   background: rgba(20, 25, 36, 0.9);
   border: 1px solid var(--border-star-strong);
@@ -1149,6 +1169,50 @@ button:active:not(:disabled),
 @keyframes soundBarBounce {
   0% { height: 4px; }
   100% { height: 14px; }
+}
+
+/* ==========================================================================
+   MOBILE RESPONSIVE (< 640px) & iOS SAFE AREA POLISH
+   ========================================================================== */
+@media (max-width: 639px) {
+  .floating-pill-nav {
+    padding: 6px 8px;
+  }
+
+  .nav-tab-btn {
+    padding: 6px 11px;
+    font-size: 12px;
+    gap: 5px;
+  }
+
+  .sound-widget-wrap {
+    right: 12px;
+    left: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .sound-panel {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+  }
+
+  .toast-stack {
+    right: 12px;
+    left: 12px;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 24px);
+  }
+
+  .modal-backdrop {
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-panel {
+    width: calc(100vw - 24px);
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
+  }
 }
 
 /* ==========================================================================

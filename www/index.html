@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>QuizStudio — Đài thiên văn ôn tập</title>
   <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23141923'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23E6B87D' stroke-width='2' stroke-dasharray='4 4' opacity='0.6'/%3E%3Cpath d='M32 15l4.2 12.8L49 32l-12.8 4.2L32 49l-4.2-12.8L15 32l12.8-4.2z' fill='%23E6B87D'/%3E%3C/svg%3E" />
 
@@ -796,8 +796,8 @@
     </div>
   </div>
 
-  <!-- Toast Stack (Positioned cleanly above the Soundscape pill) -->
-  <div id="toast-container" class="fixed bottom-20 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+  <!-- Toast Stack (Positioned cleanly above the Soundscape pill + iOS Safe Area) -->
+  <div id="toast-container" class="toast-stack fixed right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-[calc(100vw-24px)] sm:w-[calc(100vw-2.5rem)] pointer-events-none"></div>
 
   <!-- ========================================================= -->
   <!-- COZY SOUNDSCAPE & MUSIC PLAYER (PERSISTENT ACROSS VIEWS)  -->

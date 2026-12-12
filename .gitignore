@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Native Capacitor platforms (generated in CI / local sync)
+android/
+ios/
+
+# Tauri / Rust build artifacts
+src-tauri/target/
+
+# Packaging & OS artifacts
+Payload/
+*.ipa
+*.apk
+.DS_Store
+Thumbs.db
