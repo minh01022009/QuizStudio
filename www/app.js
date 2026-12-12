@@ -5,14 +5,16 @@
 (function () {
   'use strict';
 
+  const PUBLIC_WEB_URL = 'https://minh01022009.github.io/QuizStudio/';
   const STORAGE_KEY_API = 'quizstudio_gemini_api_key';
   const STORAGE_FALLBACK_LIB = 'quizstudio_library_fallback_v1';
   const STORAGE_FALLBACK_UI = 'quizstudio_customize_fallback_v1';
   const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const GEMINI_PRIMARY_MODEL = 'gemini-4-hydrogen';
-  const GEMINI_FALLBACK_MODEL = 'gemini-3.8-flash';
-  const IMAGE_MAX_WIDTH = 1600;
-  const IMAGE_JPEG_QUALITY = 0.8;
+  const GEMINI_PRIMARY_MODEL = 'gemini-2.5-flash';
+  const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
+  const GEMINI_TIMEOUT_MS = 45000;
+  const IMAGE_MAX_EDGE = 1400;
+  const IMAGE_JPEG_QUALITY = 0.75;
   const SCANNED_PDF_MIN_CHARS = 30;
 
   const DEFAULT_FAVICON_HREF =
@@ -448,12 +450,13 @@
   }
 
   // =========================================================================
-  // SMART CLIENT-SIDE IMAGE COMPRESSION (CANVAS <= 1600px, JPEG 0.8)
+  // SMART CLIENT-SIDE IMAGE COMPRESSION (CANVAS LONGEST EDGE <= 1400px, JPEG 0.75)
   // =========================================================================
-  function compressCanvasToJpeg(sourceCanvas, maxWidth = IMAGE_MAX_WIDTH, quality = IMAGE_JPEG_QUALITY) {
+  function compressCanvasToJpeg(sourceCanvas, maxEdge = IMAGE_MAX_EDGE, quality = IMAGE_JPEG_QUALITY) {
     const srcW = sourceCanvas.width || 1;
     const srcH = sourceCanvas.height || 1;
-    const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+    const longestEdge = Math.max(srcW, srcH);
+    const scale = longestEdge > maxEdge ? maxEdge / longestEdge : 1;
     const outW = Math.max(1, Math.round(srcW * scale));
     const outH = Math.max(1, Math.round(srcH * scale));
 
@@ -495,11 +498,12 @@
     });
   }
 
-  async function compressImageFile(file, maxWidth = IMAGE_MAX_WIDTH, quality = IMAGE_JPEG_QUALITY) {
+  async function compressImageFile(file, maxEdge = IMAGE_MAX_EDGE, quality = IMAGE_JPEG_QUALITY) {
     const img = await loadImageFromFile(file);
     const srcW = img.naturalWidth || img.width || 1;
     const srcH = img.naturalHeight || img.height || 1;
-    const scale = srcW > maxWidth ? maxWidth / srcW : 1;
+    const longestEdge = Math.max(srcW, srcH);
+    const scale = longestEdge > maxEdge ? maxEdge / longestEdge : 1;
     const outW = Math.max(1, Math.round(srcW * scale));
     const outH = Math.max(1, Math.round(srcH * scale));
 
@@ -535,7 +539,8 @@
   // =========================================================================
   async function renderPdfPageToJpeg(page, pageNum) {
     const baseViewport = page.getViewport({ scale: 1 });
-    const targetScale = Math.min(2.2, IMAGE_MAX_WIDTH / Math.max(1, baseViewport.width));
+    const baseLongest = Math.max(1, baseViewport.width, baseViewport.height);
+    const targetScale = Math.min(2.0, IMAGE_MAX_EDGE / baseLongest);
     const viewport = page.getViewport({ scale: targetScale });
 
     const canvas = document.createElement('canvas');
@@ -546,7 +551,7 @@
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     await page.render({ canvasContext: ctx, viewport }).promise;
-    const compressed = compressCanvasToJpeg(canvas, IMAGE_MAX_WIDTH, IMAGE_JPEG_QUALITY);
+    const compressed = compressCanvasToJpeg(canvas, IMAGE_MAX_EDGE, IMAGE_JPEG_QUALITY);
 
     return {
       uid: nextImageUid(),
@@ -1402,7 +1407,7 @@
       const pct = Math.round(((i + 1) / total) * 100);
       dom.pdfProgressLabel.innerHTML =
         `<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>` +
-        `<span>Đang nén ảnh ${i + 1} / ${total} (≤${IMAGE_MAX_WIDTH}px JPEG)...</span>`;
+        `<span>Đang nén ảnh ${i + 1} / ${total} (≤${IMAGE_MAX_EDGE}px JPEG)...</span>`;
       dom.pdfProgressPercent.textContent = `${pct}%`;
       dom.pdfProgressBar.style.width = `${Math.max(10, pct)}%`;
       refreshIcons();
@@ -1583,30 +1588,77 @@
   async function sendGeminiJsonRequest(modelName, apiKey, payload) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const resp = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
 
-    const rawBody = await resp.text();
+    let resp;
+    try {
+      resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+    } catch (netErr) {
+      clearTimeout(timeoutId);
+      if (netErr && netErr.name === 'AbortError') {
+        const timeoutError = new Error(
+          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi gọi ${modelName}. Mạng đang chậm hoặc ảnh quá nhiều — hãy thử lại với ít trang hơn.`
+        );
+        timeoutError.isTimeout = true;
+        console.error('[QuizStudio Gemini Timeout]', { modelName, timeoutMs: GEMINI_TIMEOUT_MS });
+        throw timeoutError;
+      }
+      const connError = new Error(
+        `Không thể kết nối tới Google AI (${netErr && netErr.message ? netErr.message : 'Lỗi mạng'}). Hãy kiểm tra kết nối Internet.`
+      );
+      connError.isNetworkError = true;
+      console.error('[QuizStudio Gemini Network Error]', { modelName, error: netErr });
+      throw connError;
+    }
+
+    let rawBody;
+    try {
+      rawBody = await resp.text();
+    } catch (readErr) {
+      clearTimeout(timeoutId);
+      if (readErr && readErr.name === 'AbortError') {
+        const timeoutError = new Error(
+          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi đọc phản hồi từ ${modelName}. Hãy thử lại.`
+        );
+        timeoutError.isTimeout = true;
+        throw timeoutError;
+      }
+      throw readErr;
+    } finally {
+      clearTimeout(timeoutId);
+    }
 
     if (!resp.ok) {
       let apiErrMsg = '';
+      let apiErrStatus = '';
       try {
         const errJson = JSON.parse(rawBody);
-        if (errJson && errJson.error && errJson.error.message) {
-          apiErrMsg = errJson.error.message;
+        if (errJson && errJson.error) {
+          apiErrMsg = errJson.error.message || '';
+          apiErrStatus = errJson.error.status || '';
         }
       } catch (e) {}
 
-      const detail = [
-        `${modelName} (HTTP ${resp.status})`,
-        apiErrMsg ? `error: ${apiErrMsg}` : null,
-        `raw: ${snippet200(rawBody)}`,
-      ]
-        .filter(Boolean)
-        .join(' | ');
+      const isInvalidKey =
+        resp.status === 401 ||
+        resp.status === 403 ||
+        /API_KEY_INVALID|API key not valid|invalid api key/i.test(apiErrMsg + ' ' + rawBody);
+
+      const detail = isInvalidKey
+        ? `Sai hoặc thiếu quyền Gemini API Key (HTTP ${resp.status}${apiErrMsg ? ': ' + apiErrMsg : ''}). Hãy kiểm tra lại trong phần Cài đặt.`
+        : [
+            `${modelName} (HTTP ${resp.status}${apiErrStatus ? ' ' + apiErrStatus : ''})`,
+            apiErrMsg ? `error: ${apiErrMsg}` : null,
+            `raw: ${snippet200(rawBody)}`,
+          ]
+            .filter(Boolean)
+            .join(' | ');
 
       console.error('[QuizStudio Gemini HTTP Error]', {
         modelName,
@@ -1615,7 +1667,11 @@
         rawPreview: snippet200(rawBody),
         rawBody,
       });
-      throw new Error(detail);
+
+      const httpErr = new Error(detail);
+      httpErr.httpStatus = resp.status;
+      httpErr.isAuthError = isInvalidKey;
+      throw httpErr;
     }
 
     let data;
@@ -1699,6 +1755,9 @@
         temperature: 0.15,
         maxOutputTokens: 16384,
         responseMimeType: 'application/json',
+        thinkingConfig: {
+          thinkingBudget: 0,
+        },
         responseSchema: {
           type: 'ARRAY',
           items: {
@@ -1762,23 +1821,32 @@
     try {
       results = await callGeminiVisionModel(GEMINI_PRIMARY_MODEL, apiKey, imagesToScan);
     } catch (primaryErr) {
-      console.warn('Primary Vision model failed, switching to fallback:', primaryErr);
-      usedModel = GEMINI_FALLBACK_MODEL;
-      dom.visionProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
-      dom.visionProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 95)}`;
+      // Fail fast on wrong API key, timeout, or offline network — don't stall user another 45s
+      if (primaryErr.isAuthError || primaryErr.isTimeout || primaryErr.isNetworkError) {
+        console.error('[QuizStudio AI Vision Error]', primaryErr);
+        showToast(`AI Vision thất bại: ${primaryErr.message}`, 'error', 9000);
+      } else {
+        console.warn('Primary Vision model failed, switching to fallback:', primaryErr);
+        usedModel = GEMINI_FALLBACK_MODEL;
+        dom.visionProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
+        dom.visionProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 95)}`;
 
-      try {
-        results = await callGeminiVisionModel(GEMINI_FALLBACK_MODEL, apiKey, imagesToScan);
-      } catch (fallbackErr) {
-        console.error('[QuizStudio AI Vision Failed Both Models]', {
-          primaryError: primaryErr.message,
-          fallbackError: fallbackErr.message,
-        });
-        showToast(
-          `AI Vision thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
-          'error',
-          10000
-        );
+        try {
+          const fallbackPayload = buildVisionExtractAndSolvePayload(imagesToScan);
+          // gemini-2.0-flash does not accept thinkingConfig
+          delete fallbackPayload.generationConfig.thinkingConfig;
+          results = await sendGeminiJsonRequest(GEMINI_FALLBACK_MODEL, apiKey, fallbackPayload);
+        } catch (fallbackErr) {
+          console.error('[QuizStudio AI Vision Failed Both Models]', {
+            primaryError: primaryErr.message,
+            fallbackError: fallbackErr.message,
+          });
+          showToast(
+            `AI Vision thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
+            'error',
+            10000
+          );
+        }
       }
     } finally {
       state.isScanningVision = false;
@@ -1851,7 +1919,28 @@
   // =========================================================================
   // GEMINI AI AUTO-SOLVE (SINGLE BATCH REQUEST + MODEL FALLBACK)
   // =========================================================================
-  async function callGeminiModel(modelName, apiKey, promptText) {
+  async function callGeminiModel(modelName, apiKey, promptText, includeThinkingZero = true) {
+    const generationConfig = {
+      temperature: 0.2,
+      maxOutputTokens: 16384,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            id: { type: 'INTEGER' },
+            reasoning: { type: 'STRING' },
+            answer: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
+          },
+          required: ['id', 'reasoning', 'answer'],
+        },
+      },
+    };
+    if (includeThinkingZero) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+
     const payload = {
       contents: [
         {
@@ -1859,23 +1948,7 @@
           parts: [{ text: promptText }],
         },
       ],
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 16384,
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              id: { type: 'INTEGER' },
-              reasoning: { type: 'STRING' },
-              answer: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
-            },
-            required: ['id', 'reasoning', 'answer'],
-          },
-        },
-      },
+      generationConfig,
     };
 
     return sendGeminiJsonRequest(modelName, apiKey, payload);
@@ -1928,25 +2001,30 @@
     let usedModel = GEMINI_PRIMARY_MODEL;
 
     try {
-      results = await callGeminiModel(GEMINI_PRIMARY_MODEL, apiKey, promptText);
+      results = await callGeminiModel(GEMINI_PRIMARY_MODEL, apiKey, promptText, true);
     } catch (primaryErr) {
-      console.warn('Primary model failed, switching to fallback:', primaryErr);
-      usedModel = GEMINI_FALLBACK_MODEL;
-      dom.aiProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
-      dom.aiProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 90)}`;
+      if (primaryErr.isAuthError || primaryErr.isTimeout || primaryErr.isNetworkError) {
+        console.error('[QuizStudio AI Solve Error]', primaryErr);
+        showToast(`Giải AI thất bại: ${primaryErr.message}`, 'error', 9000);
+      } else {
+        console.warn('Primary model failed, switching to fallback:', primaryErr);
+        usedModel = GEMINI_FALLBACK_MODEL;
+        dom.aiProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
+        dom.aiProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 90)}`;
 
-      try {
-        results = await callGeminiModel(GEMINI_FALLBACK_MODEL, apiKey, promptText);
-      } catch (fallbackErr) {
-        console.error('[QuizStudio AI Solve Failed Both Models]', {
-          primaryError: primaryErr.message,
-          fallbackError: fallbackErr.message,
-        });
-        showToast(
-          `Giải AI thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
-          'error',
-          10000
-        );
+        try {
+          results = await callGeminiModel(GEMINI_FALLBACK_MODEL, apiKey, promptText, false);
+        } catch (fallbackErr) {
+          console.error('[QuizStudio AI Solve Failed Both Models]', {
+            primaryError: primaryErr.message,
+            fallbackError: fallbackErr.message,
+          });
+          showToast(
+            `Giải AI thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
+            'error',
+            10000
+          );
+        }
       }
     } finally {
       state.isSolvingAI = false;
@@ -2574,8 +2652,7 @@
     if (state.questions.length === 0) return;
     const payload = getQuizPayload();
     const compressed = compressQuizPayload(payload);
-    const baseUrl = window.location.href.split('#')[0];
-    const fullUrl = `${baseUrl}#quiz=${compressed}`;
+    const fullUrl = `${PUBLIC_WEB_URL}#quiz=${compressed}`;
 
     dom.shareLinkInput.value = fullUrl;
     dom.shareLinkOpenTab.href = fullUrl;
