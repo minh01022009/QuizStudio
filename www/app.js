@@ -1,17 +1,17 @@
 /**
- * QuizStudio v1.2 — Main Studio Application
+ * QuizStudio v2.0 — Main Studio Application
  * Zero-build, Zero-backend Client-side PDF / AI Vision / Self-Study / Customizable Quiz Studio
  */
 (function () {
   'use strict';
 
+  const APP_VERSION = 'v2.0';
   const PUBLIC_WEB_URL = 'https://minh01022009.github.io/QuizStudio/';
   const STORAGE_KEY_API = 'quizstudio_gemini_api_key';
   const STORAGE_FALLBACK_LIB = 'quizstudio_library_fallback_v1';
   const STORAGE_FALLBACK_UI = 'quizstudio_customize_fallback_v1';
   const PDF_WORKER_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const GEMINI_PRIMARY_MODEL = 'gemini-2.5-flash';
-  const GEMINI_FALLBACK_MODEL = 'gemini-2.0-flash';
+  const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
   const GEMINI_TIMEOUT_MS = 45000;
   const IMAGE_MAX_EDGE = 1400;
   const IMAGE_JPEG_QUALITY = 0.75;
@@ -149,6 +149,8 @@
     modalSettings: $('#modal-settings'),
     geminiApiKeyInput: $('#gemini-api-key-input'),
     btnToggleKeyVisibility: $('#btn-toggle-key-visibility'),
+    btnTestApiKey: $('#btn-test-api-key'),
+    apiKeyTestResult: $('#api-key-test-result'),
     btnSaveApiKey: $('#btn-save-api-key'),
     btnDeleteApiKey: $('#btn-delete-api-key'),
 
@@ -535,36 +537,19 @@
   }
 
   // =========================================================================
-  // PDF.JS CLIENT-SIDE EXTRACTION + AUTO SCANNED PDF DETECTION (< 30 CHARS)
+  // DIRECT BASE64 ENCODER FOR PDF (NO CANVAS!) & PDF.JS TEXT/SCAN DETECTION
   // =========================================================================
-  async function renderPdfPageToJpeg(page, pageNum) {
-    const baseViewport = page.getViewport({ scale: 1 });
-    const baseLongest = Math.max(1, baseViewport.width, baseViewport.height);
-    const targetScale = Math.min(2.0, IMAGE_MAX_EDGE / baseLongest);
-    const viewport = page.getViewport({ scale: targetScale });
-
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(viewport.width));
-    canvas.height = Math.max(1, Math.round(viewport.height));
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    await page.render({ canvasContext: ctx, viewport }).promise;
-    const compressed = compressCanvasToJpeg(canvas, IMAGE_MAX_EDGE, IMAGE_JPEG_QUALITY);
-
-    return {
-      uid: nextImageUid(),
-      name: `PDF Trang ${pageNum}`,
-      dataUrl: compressed.dataUrl,
-      base64: compressed.base64,
-      mimeType: compressed.mimeType,
-      width: compressed.width,
-      height: compressed.height,
-      compressedBytes: compressed.compressedBytes,
-      source: 'pdf-scan',
-      pageNum,
-    };
+  function fileToBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const res = String(reader.result || '');
+        const idx = res.indexOf(',');
+        resolve(idx >= 0 ? res.slice(idx + 1) : res);
+      };
+      reader.onerror = () => reject(new Error(`Không thể đọc dữ liệu file "${file.name}".`));
+      reader.readAsDataURL(file);
+    });
   }
 
   async function extractPdfWithScanDetection(file) {
@@ -579,7 +564,7 @@
 
     dom.pdfProgressContainer.classList.remove('hidden');
     const textPages = [];
-    const scannedImages = [];
+    let scannedPagesCount = 0;
 
     for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
       const pct = Math.round(((pageNum - 1) / totalPages) * 100);
@@ -590,7 +575,6 @@
       dom.pdfProgressBar.style.width = `${Math.max(6, pct)}%`;
       refreshIcons();
 
-      // Yield frame so user sees live page-by-page progress
       await new Promise((resolve) => requestAnimationFrame(resolve));
 
       const page = await pdf.getPage(pageNum);
@@ -599,14 +583,7 @@
       const charCount = pageLines.replace(/\s+/g, '').length;
 
       if (charCount < SCANNED_PDF_MIN_CHARS) {
-        dom.pdfProgressLabel.innerHTML =
-          `<i data-lucide="scan-eye" class="w-3.5 h-3.5 text-[#E6B87D] animate-pulse"></i>` +
-          `<span>Trang ${pageNum}/${totalPages} là PDF dạng ảnh scan (&lt;${SCANNED_PDF_MIN_CHARS} ký tự) — đang xuất ảnh JPEG...</span>`;
-        refreshIcons();
-        await new Promise((resolve) => requestAnimationFrame(resolve));
-
-        const renderedImg = await renderPdfPageToJpeg(page, pageNum);
-        scannedImages.push(renderedImg);
+        scannedPagesCount++;
       } else {
         textPages.push(pageLines);
       }
@@ -614,14 +591,14 @@
 
     dom.pdfProgressLabel.innerHTML =
       `<i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-[#7FB086]"></i>` +
-      `<span>Đã xử lý xong ${totalPages} / ${totalPages} trang!</span>`;
+      `<span>Đã đọc xong ${totalPages} / ${totalPages} trang!</span>`;
     dom.pdfProgressPercent.textContent = '100%';
     dom.pdfProgressBar.style.width = '100%';
     refreshIcons();
 
     return {
       text: textPages.join('\n\n'),
-      scannedImages,
+      scannedPagesCount,
       totalPages,
     };
   }
@@ -969,15 +946,17 @@
     };
   }
 
-  // Expose parser & v1.1 vision helpers for verification/debugging
+  // Expose parser & v2.0 vision helpers for verification/debugging
   window.__QuizStudioParser = {
     parseVietnameseExam,
     parseAnswerKeyBlock,
     splitStemAndOptions,
     compressCanvasToJpeg,
-    buildVisionExtractAndSolvePayload: (images) => buildVisionExtractAndSolvePayload(images),
+    buildVisionExtractAndSolvePayload: (items) => buildVisionExtractAndSolvePayload(items),
+    buildBatchSolvePayload: (promptText) => buildBatchSolvePayload(promptText),
     extractGeminiCandidateText: (data, modelName, httpStatus) => extractGeminiCandidateText(data, modelName, httpStatus),
     extractAndParseJSON: (rawText) => extractAndParseJSON(rawText),
+    GEMINI_MODELS,
     SCANNED_PDF_MIN_CHARS,
   };
 
@@ -1324,17 +1303,27 @@
 
     dom.imageThumbnailGrid.innerHTML = state.stagedImages
       .map((img, idx) => {
-        const badgeType =
-          img.source === 'pdf-scan'
-            ? '<span class="px-2 py-0.5 rounded-full bg-[#E6B87D]/15 border border-[#E6B87D]/35 text-[#E6B87D] text-[10px] font-medium">PDF Scan</span>'
-            : `<span class="text-[10px] font-mono text-[#98A0B0]">${formatBytes(img.compressedBytes)}</span>`;
+        const isDirectPdf = img.mimeType === 'application/pdf';
+        const badgeType = isDirectPdf
+          ? `<span class="px-2 py-0.5 rounded-full bg-[#E6B87D]/15 border border-[#E6B87D]/35 text-[#E6B87D] text-[10px] font-medium">PDF (${formatBytes(img.compressedBytes)})</span>`
+          : `<span class="text-[10px] font-mono text-[#98A0B0]">${formatBytes(img.compressedBytes)}</span>`;
+
+        const previewMarkup = isDirectPdf
+          ? `<div class="flex flex-col items-center justify-center gap-2 p-4 text-center">
+               <div class="w-12 h-12 rounded-2xl bg-[#E6B87D]/15 border border-[#E6B87D]/30 flex items-center justify-center text-[#E6B87D]">
+                 <i data-lucide="file-text" class="w-6 h-6"></i>
+               </div>
+               <span class="text-[11px] font-mono text-[#E6B87D]">PDF gửi trực tiếp</span>
+               ${img.totalPages ? `<span class="text-[10px] text-[#98A0B0]">${img.totalPages} trang</span>` : ''}
+             </div>`
+          : `<img src="${img.dataUrl}" alt="${escapeHtml(img.name)}" loading="lazy" />`;
 
         return `
           <div class="thumb-card group" draggable="true" data-thumb-index="${idx}" data-thumb-uid="${img.uid}">
             <div class="thumb-img-wrap relative">
-              <img src="${img.dataUrl}" alt="${escapeHtml(img.name)}" loading="lazy" />
+              ${previewMarkup}
               <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#0D1117]/80 backdrop-blur-md border border-[#FFF8E7]/15 text-[10px] font-mono font-semibold text-[#F2EFE9]">
-                Trang ${idx + 1}
+                ${isDirectPdf ? 'PDF' : 'Trang ' + (idx + 1)}
               </span>
               <button type="button" data-remove-thumb="${img.uid}"
                 class="absolute top-2 right-2 w-6 h-6 rounded-full bg-[#0D1117]/80 hover:bg-[#D97777] border border-[#FFF8E7]/15 text-[#F2EFE9] flex items-center justify-center transition-colors"
@@ -1585,7 +1574,8 @@
     throw new Error(`JSON parse error: ${lastErr ? lastErr.message : 'Không hợp lệ'}`);
   }
 
-  async function sendGeminiJsonRequest(modelName, apiKey, payload) {
+  async function sendGeminiJsonRequest(modelName, apiKey, payload, opts = {}) {
+    const expectArray = opts.expectArray !== false;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const controller = new AbortController();
@@ -1603,14 +1593,14 @@
       clearTimeout(timeoutId);
       if (netErr && netErr.name === 'AbortError') {
         const timeoutError = new Error(
-          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi gọi ${modelName}. Mạng đang chậm hoặc ảnh quá nhiều — hãy thử lại với ít trang hơn.`
+          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi gọi ${modelName}. Mạng đang chậm hoặc đề quá dài — hãy thử lại.`
         );
         timeoutError.isTimeout = true;
         console.error('[QuizStudio Gemini Timeout]', { modelName, timeoutMs: GEMINI_TIMEOUT_MS });
         throw timeoutError;
       }
       const connError = new Error(
-        `Không thể kết nối tới Google AI (${netErr && netErr.message ? netErr.message : 'Lỗi mạng'}). Hãy kiểm tra kết nối Internet.`
+        `Lỗi mạng khi kết nối Google AI (${netErr && netErr.message ? netErr.message : 'Failed to fetch'}). Hãy kiểm tra kết nối Internet.`
       );
       connError.isNetworkError = true;
       console.error('[QuizStudio Gemini Network Error]', { modelName, error: netErr });
@@ -1624,7 +1614,7 @@
       clearTimeout(timeoutId);
       if (readErr && readErr.name === 'AbortError') {
         const timeoutError = new Error(
-          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi đọc phản hồi từ ${modelName}. Hãy thử lại.`
+          `Quá thời gian chờ (${GEMINI_TIMEOUT_MS / 1000}s) khi đọc phản hồi từ ${modelName}.`
         );
         timeoutError.isTimeout = true;
         throw timeoutError;
@@ -1650,15 +1640,16 @@
         resp.status === 403 ||
         /API_KEY_INVALID|API key not valid|invalid api key/i.test(apiErrMsg + ' ' + rawBody);
 
-      const detail = isInvalidKey
-        ? `Sai hoặc thiếu quyền Gemini API Key (HTTP ${resp.status}${apiErrMsg ? ': ' + apiErrMsg : ''}). Hãy kiểm tra lại trong phần Cài đặt.`
-        : [
-            `${modelName} (HTTP ${resp.status}${apiErrStatus ? ' ' + apiErrStatus : ''})`,
-            apiErrMsg ? `error: ${apiErrMsg}` : null,
-            `raw: ${snippet200(rawBody)}`,
-          ]
-            .filter(Boolean)
-            .join(' | ');
+      const isQuota = resp.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(apiErrMsg + ' ' + apiErrStatus);
+
+      let detail;
+      if (isInvalidKey) {
+        detail = `HTTP ${resp.status} — Sai API Key hoặc chưa bật quyền: ${apiErrMsg || snippet200(rawBody)}`;
+      } else if (isQuota) {
+        detail = `${modelName} (HTTP ${resp.status} — Hết hạn mức/Quota): ${apiErrMsg || snippet200(rawBody)}`;
+      } else {
+        detail = `${modelName} (HTTP ${resp.status}${apiErrStatus ? ' ' + apiErrStatus : ''}): ${apiErrMsg || snippet200(rawBody)}`;
+      }
 
       console.error('[QuizStudio Gemini HTTP Error]', {
         modelName,
@@ -1670,6 +1661,7 @@
 
       const httpErr = new Error(detail);
       httpErr.httpStatus = resp.status;
+      httpErr.apiMessage = apiErrMsg;
       httpErr.isAuthError = isInvalidKey;
       throw httpErr;
     }
@@ -1678,7 +1670,7 @@
     try {
       data = JSON.parse(rawBody);
     } catch (e) {
-      const detail = `${modelName} (HTTP ${resp.status}) | Envelope JSON lỗi: ${e.message} | raw: ${snippet200(rawBody)}`;
+      const detail = `${modelName} (HTTP ${resp.status}) — Phản hồi không phải JSON: ${e.message} | ${snippet200(rawBody)}`;
       console.error('[QuizStudio Gemini Envelope Parse Error]', { modelName, status: resp.status, rawBody, error: e });
       throw new Error(detail);
     }
@@ -1689,7 +1681,7 @@
     try {
       parsed = extractAndParseJSON(text);
     } catch (parseErr) {
-      const detail = `${modelName} (HTTP ${resp.status}) | finishReason: ${finishReason} | ${parseErr.message} | raw: ${snippet200(text)}`;
+      const detail = `${modelName} (HTTP ${resp.status}, finishReason: ${finishReason}) — ${parseErr.message} | ${snippet200(text)}`;
       console.error('[QuizStudio Gemini JSON Parse Error]', {
         modelName,
         status: resp.status,
@@ -1700,14 +1692,17 @@
       throw new Error(detail);
     }
 
-    // Unwrap if model wrapped array in { questions: [...] } or similar object
+    if (!expectArray) {
+      return parsed;
+    }
+
     if (!Array.isArray(parsed) && parsed && typeof parsed === 'object') {
       const wrappedArr = parsed.questions || parsed.items || parsed.data || parsed.results;
       if (Array.isArray(wrappedArr)) return wrappedArr;
     }
 
     if (!Array.isArray(parsed)) {
-      const detail = `${modelName} (HTTP ${resp.status}) | finishReason: ${finishReason} | Kết quả không phải mảng JSON | raw: ${snippet200(text)}`;
+      const detail = `${modelName} (HTTP ${resp.status}, finishReason: ${finishReason}) — Kết quả không phải mảng JSON | ${snippet200(text)}`;
       console.error('[QuizStudio Gemini Non-Array JSON]', { modelName, status: resp.status, finishReason, parsed, rawText: text });
       throw new Error(detail);
     }
@@ -1715,31 +1710,63 @@
     return parsed;
   }
 
+  /**
+   * Loops through GEMINI_MODELS in priority order with automatic fallback.
+   * Stops immediately on invalid API key or offline network error.
+   */
+  async function runGeminiWithFallback(apiKey, payload, opts = {}) {
+    const errors = [];
+    for (let i = 0; i < GEMINI_MODELS.length; i++) {
+      const modelName = GEMINI_MODELS[i];
+      if (typeof opts.onModelAttempt === 'function') {
+        opts.onModelAttempt(modelName, i, errors[errors.length - 1] || null);
+      }
+      try {
+        const result = await sendGeminiJsonRequest(modelName, apiKey, payload, {
+          expectArray: opts.expectArray !== false,
+        });
+        return { result, usedModel: modelName };
+      } catch (err) {
+        errors.push(err.message);
+        if (err.isAuthError || err.isNetworkError) {
+          throw err;
+        }
+        console.warn(`[QuizStudio Gemini Fallback] ${modelName} failed:`, err.message);
+      }
+    }
+    throw new Error(errors.join('\n• '));
+  }
+
   // =========================================================================
-  // GEMINI AI VISION OCR + SOLVE (SINGLE MULTIMODAL REQUEST + FALLBACK)
+  // GEMINI AI VISION OCR + SOLVE (GEMINI 3.x COMPATIBLE, MINIMAL generationConfig)
   // =========================================================================
-  function buildVisionExtractAndSolvePrompt(pageCount) {
+  function buildVisionExtractAndSolvePrompt(items) {
+    const hasPdf = items.some((x) => x.mimeType === 'application/pdf');
+    const sourceDesc = hasPdf
+      ? 'Người dùng gửi lên file đề thi PDF / ảnh đề cương theo đúng thứ tự.'
+      : `Người dùng gửi lên ${items.length} trang ảnh đề cương/đề thi theo đúng thứ tự từ Trang 1 đến Trang ${items.length}.`;
+
     return [
-      `Bạn là chuyên gia OCR học thuật và giải đề thi trắc nghiệm Việt Nam (Toán, Lý, Hóa, Sinh, Anh, Sử, Địa, GDCD, Tin học).`,
-      `Người dùng gửi lên ${pageCount} trang ảnh đề cương/đề thi theo đúng thứ tự từ Trang 1 đến Trang ${pageCount}.`,
+      'Bạn là chuyên gia OCR học thuật và giải đề thi trắc nghiệm Việt Nam (Toán, Lý, Hóa, Sinh, Anh, Sử, Địa, GDCD, Tin học).',
+      sourceDesc,
       'Hãy thực hiện đồng thời 2 nhiệm vụ và trả về MỘT mảng JSON hợp lệ duy nhất:',
-      '1. TRÍCH XUẤT CHÍNH XÁC toàn bộ các câu hỏi trắc nghiệm và 4 đáp án A, B, C, D xuất hiện trên tất cả các trang ảnh (không bỏ sót câu nào, giữ nguyên thứ tự).',
-      '2. CÔNG THỨC LATEX & ESCAPE JSON BẮT BUỘC: Chuyển toàn bộ công thức Toán/Lý/Hóa sang cú pháp LaTeX bọc trong $ ... $ để KaTeX render. TRONG CHUỖI JSON PHẢI ESCAPE ĐÚNG DẤU GẠCH CHÉO NGƯỢC bằng HAI dấu \\\\ (ví dụ: "$\\\\frac{1}{2}$", "$\\\\sqrt{x}$", "$\\\\int_0^1 x^2 dx$", "$\\\\text{H}_2\\\\text{O}$") để không làm hỏng cú pháp JSON.',
-      '3. TỰ GIẢI SÚC TÍCH: Viết trường "reasoning" THẬT NGẮN GỌN (chỉ 1–2 câu tiếng Việt nêu công thức/bước tính chính) TRƯỚC KHI chốt đáp án đúng "answer" ("A", "B", "C" hoặc "D").',
+      '1. TRÍCH XUẤT CHÍNH XÁC toàn bộ các câu hỏi trắc nghiệm và 4 đáp án A, B, C, D xuất hiện trong tài liệu (không bỏ sót câu nào, giữ nguyên thứ tự).',
+      '2. CÔNG THỨC LATEX & ESCAPE JSON BẮT BUỘC: Chuyển toàn bộ công thức Toán/Lý/Hóa sang cú pháp LaTeX bọc trong $ ... $ để KaTeX render. TRONG CHUỖI JSON PHẢI ESCAPE ĐÚNG DẤU GẠCH CHÉO NGƯỢC bằng HAI dấu \\\\ (ví dụ: "$\\\\frac{1}{2}$", "$\\\\sqrt{x}$", "$\\\\text{H}_2\\\\text{O}$").',
+      '3. TỰ GIẢI SÚC TÍCH: Viết trường "reasoning" THẬT NGẮN GỌN (1–2 câu tiếng Việt nêu công thức/bước tính chính) TRƯỚC KHI chốt đáp án đúng "answer" ("A", "B", "C" hoặc "D").',
       '',
       'Định dạng JSON bắt buộc cho từng phần tử trong mảng:',
-      '{ "id": 1, "question": "...", "options": { "A": "...", "B": "...", "C": "...", "D": "..." }, "reasoning": "...", "answer": "A" }',
-      'Lưu ý: Chỉ trả về mảng JSON thuần. Trong options.A..D chỉ ghi nội dung đáp án, KHÔNG lặp lại tiền tố "A.", "B.", "C.", "D.".',
+      '[{ "id": 1, "question": "...", "options": { "A": "...", "B": "...", "C": "...", "D": "..." }, "reasoning": "...", "answer": "A" }]',
+      'Lưu ý: Chỉ trả về mảng JSON thuần, không thêm lời dẫn. Trong options.A..D chỉ ghi nội dung đáp án, KHÔNG lặp lại tiền tố "A.", "B.", "C.", "D.".',
     ].join('\n');
   }
 
-  function buildVisionExtractAndSolvePayload(images) {
-    const parts = [{ text: buildVisionExtractAndSolvePrompt(images.length) }];
-    for (let i = 0; i < images.length; i++) {
+  function buildVisionExtractAndSolvePayload(items) {
+    const parts = [{ text: buildVisionExtractAndSolvePrompt(items) }];
+    for (let i = 0; i < items.length; i++) {
       parts.push({
         inlineData: {
-          mimeType: images[i].mimeType || 'image/jpeg',
-          data: images[i].base64,
+          mimeType: items[i].mimeType || 'image/jpeg',
+          data: items[i].base64,
         },
       });
     }
@@ -1752,42 +1779,9 @@
         },
       ],
       generationConfig: {
-        temperature: 0.15,
-        maxOutputTokens: 16384,
         responseMimeType: 'application/json',
-        thinkingConfig: {
-          thinkingBudget: 0,
-        },
-        responseSchema: {
-          type: 'ARRAY',
-          items: {
-            type: 'OBJECT',
-            properties: {
-              id: { type: 'INTEGER' },
-              question: { type: 'STRING' },
-              options: {
-                type: 'OBJECT',
-                properties: {
-                  A: { type: 'STRING' },
-                  B: { type: 'STRING' },
-                  C: { type: 'STRING' },
-                  D: { type: 'STRING' },
-                },
-                required: ['A', 'B', 'C', 'D'],
-              },
-              reasoning: { type: 'STRING' },
-              answer: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
-            },
-            required: ['id', 'question', 'options', 'reasoning', 'answer'],
-          },
-        },
       },
     };
-  }
-
-  async function callGeminiVisionModel(modelName, apiKey, images) {
-    const payload = buildVisionExtractAndSolvePayload(images);
-    return sendGeminiJsonRequest(modelName, apiKey, payload);
   }
 
   async function runAIVisionOnStagedImages(options = {}) {
@@ -1795,59 +1789,49 @@
 
     const apiKey = getStoredApiKey();
     if (!apiKey) {
-      showToast('Vui lòng nhập Gemini API Key trong phần Cài đặt để quét ảnh bằng AI Vision.', 'warning', 5200);
+      showToast('Vui lòng nhập Gemini API Key trong phần Cài đặt để quét đề bằng AI.', 'warning', 5200);
       dom.geminiApiKeyInput.value = '';
       openModal(dom.modalSettings);
       dom.geminiApiKeyInput.focus();
       return;
     }
 
-    const imagesToScan = state.stagedImages.slice();
-    const totalBytes = imagesToScan.reduce((s, x) => s + (x.compressedBytes || 0), 0);
+    const itemsToScan = state.stagedImages.slice();
+    const totalBytes = itemsToScan.reduce((s, x) => s + (x.compressedBytes || 0), 0);
+    const isDirectPdf = itemsToScan.some((x) => x.mimeType === 'application/pdf');
 
     state.isScanningVision = true;
     renderStagedImages();
     dom.pdfDropzone.classList.add('is-scanning');
     dom.visionProgressBanner.classList.remove('hidden');
-    dom.visionProgressTitle.textContent = options.autoFromPdf
-      ? `Đang quét ${imagesToScan.length} trang PDF Scan bằng AI Vision...`
-      : `Đang quét ${imagesToScan.length} ảnh đề cương (~${formatBytes(totalBytes)}) trong 1 request...`;
-    dom.visionProgressSubtitle.textContent = `Model: ${GEMINI_PRIMARY_MODEL} • Trích xuất câu hỏi, công thức LaTeX & giải tự động`;
+    dom.visionProgressTitle.textContent = isDirectPdf
+      ? `Đang gửi file PDF trực tiếp (~${formatBytes(totalBytes)}) tới Gemini AI...`
+      : `Đang quét ${itemsToScan.length} ảnh đề cương (~${formatBytes(totalBytes)}) trong 1 request...`;
+    dom.visionProgressSubtitle.textContent = `Model: ${GEMINI_MODELS[0]} • Đọc câu hỏi, công thức LaTeX & giải tự động`;
     refreshIcons();
 
     let results = null;
-    let usedModel = GEMINI_PRIMARY_MODEL;
+    let usedModel = GEMINI_MODELS[0];
 
     try {
-      results = await callGeminiVisionModel(GEMINI_PRIMARY_MODEL, apiKey, imagesToScan);
-    } catch (primaryErr) {
-      // Fail fast on wrong API key, timeout, or offline network — don't stall user another 45s
-      if (primaryErr.isAuthError || primaryErr.isTimeout || primaryErr.isNetworkError) {
-        console.error('[QuizStudio AI Vision Error]', primaryErr);
-        showToast(`AI Vision thất bại: ${primaryErr.message}`, 'error', 9000);
-      } else {
-        console.warn('Primary Vision model failed, switching to fallback:', primaryErr);
-        usedModel = GEMINI_FALLBACK_MODEL;
-        dom.visionProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
-        dom.visionProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 95)}`;
-
-        try {
-          const fallbackPayload = buildVisionExtractAndSolvePayload(imagesToScan);
-          // gemini-2.0-flash does not accept thinkingConfig
-          delete fallbackPayload.generationConfig.thinkingConfig;
-          results = await sendGeminiJsonRequest(GEMINI_FALLBACK_MODEL, apiKey, fallbackPayload);
-        } catch (fallbackErr) {
-          console.error('[QuizStudio AI Vision Failed Both Models]', {
-            primaryError: primaryErr.message,
-            fallbackError: fallbackErr.message,
-          });
-          showToast(
-            `AI Vision thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
-            'error',
-            10000
-          );
-        }
-      }
+      const payload = buildVisionExtractAndSolvePayload(itemsToScan);
+      const out = await runGeminiWithFallback(apiKey, payload, {
+        expectArray: true,
+        onModelAttempt: (modelName, idx, prevErr) => {
+          usedModel = modelName;
+          if (idx > 0) {
+            dom.visionProgressTitle.textContent = `Đang tự động chuyển sang ${modelName}...`;
+            dom.visionProgressSubtitle.textContent = `Fallback (${idx + 1}/${GEMINI_MODELS.length}) • ${String(prevErr || '').slice(0, 95)}`;
+          } else {
+            dom.visionProgressSubtitle.textContent = `Model: ${modelName} • Đọc câu hỏi, công thức LaTeX & giải tự động`;
+          }
+        },
+      });
+      results = out.result;
+      usedModel = out.usedModel;
+    } catch (err) {
+      console.error('[QuizStudio AI Vision Error]', err);
+      showToast(`Quét AI thất bại:\n• ${err.message}`, 'error', 10000);
     } finally {
       state.isScanningVision = false;
       dom.pdfDropzone.classList.remove('is-scanning');
@@ -1878,11 +1862,11 @@
       });
 
     if (visionQuestions.length === 0) {
-      showToast('AI Vision không tìm thấy câu hỏi trắc nghiệm nào trong các ảnh đã chọn.', 'warning', 5500);
+      showToast('AI không tìm thấy câu hỏi trắc nghiệm nào trong tài liệu đã chọn.', 'warning', 5500);
       return;
     }
 
-    // Merge with any text-extracted questions from a hybrid PDF
+    // Merge with any text-extracted questions if present
     const combined = [...state.pendingTextQuestions, ...visionQuestions];
     combined.forEach((q, idx) => {
       q.id = idx + 1;
@@ -1900,58 +1884,37 @@
       state.title = options.title;
       dom.examTitleInput.value = state.title;
     } else if (!state.title || state.title === 'Đề thi trắc nghiệm mới') {
-      state.title = `Đề cương quét AI Vision (${imagesToScan.length} trang)`;
+      state.title = isDirectPdf ? 'Đề thi quét PDF bằng AI' : `Đề cương quét AI (${itemsToScan.length} trang)`;
       dom.examTitleInput.value = state.title;
     }
 
-    state.sourceLabel = options.sourceLabel || `AI Vision • ${imagesToScan.length} ảnh (${usedModel})`;
+    state.sourceLabel = options.sourceLabel || `AI • ${usedModel}`;
 
     renderStagedImages();
     renderAllQuestions();
     switchView('studio', true);
     showToast(
-      `AI Vision (${usedModel}) đã đọc & giải xong ${visionQuestions.length} câu hỏi từ ${imagesToScan.length} trang ảnh!`,
+      `AI (${usedModel}) đã đọc & giải xong ${visionQuestions.length} câu hỏi!`,
       'success',
       6000
     );
   }
 
   // =========================================================================
-  // GEMINI AI AUTO-SOLVE (SINGLE BATCH REQUEST + MODEL FALLBACK)
+  // GEMINI AI AUTO-SOLVE & TEST KEY (GEMINI 3.x COMPATIBLE)
   // =========================================================================
-  async function callGeminiModel(modelName, apiKey, promptText, includeThinkingZero = true) {
-    const generationConfig = {
-      temperature: 0.2,
-      maxOutputTokens: 16384,
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: 'ARRAY',
-        items: {
-          type: 'OBJECT',
-          properties: {
-            id: { type: 'INTEGER' },
-            reasoning: { type: 'STRING' },
-            answer: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
-          },
-          required: ['id', 'reasoning', 'answer'],
-        },
-      },
-    };
-    if (includeThinkingZero) {
-      generationConfig.thinkingConfig = { thinkingBudget: 0 };
-    }
-
-    const payload = {
+  function buildBatchSolvePayload(promptText) {
+    return {
       contents: [
         {
           role: 'user',
           parts: [{ text: promptText }],
         },
       ],
-      generationConfig,
+      generationConfig: {
+        responseMimeType: 'application/json',
+      },
     };
-
-    return sendGeminiJsonRequest(modelName, apiKey, payload);
   }
 
   function buildBatchSolvePrompt(questions) {
@@ -1966,15 +1929,67 @@
 
     return [
       'Bạn là chuyên gia giáo dục và giải đề thi trắc nghiệm Việt Nam (Toán, Lý, Hóa, Sinh, Anh, Sử, Địa, GDCD, Tin học).',
-      'Hãy giải TOÀN BỘ danh sách câu hỏi dưới đây và trả về một mảng JSON duy nhất.',
+      'Hãy giải TOÀN BỘ danh sách câu hỏi dưới đây và trả về MỘT mảng JSON duy nhất.',
       'Yêu cầu bắt buộc cho mỗi phần tử trong mảng JSON:',
       '- "id": số nguyên đúng bằng id của câu hỏi.',
-      '- "reasoning": chuỗi giải thích ngắn gọn, rõ ràng, từng bước bằng tiếng Việt (dùng LaTeX $...$ cho công thức nếu có). PHẢI suy luận ở "reasoning" trước khi chốt đáp án.',
+      '- "reasoning": chuỗi giải thích ngắn gọn (1–2 câu tiếng Việt, dùng LaTeX $...$ và escape dấu \\\\ trong JSON). PHẢI suy luận ở "reasoning" trước khi chốt đáp án.',
       '- "answer": chỉ 1 ký tự duy nhất trong ["A", "B", "C", "D"] khớp với suy luận ở trên.',
       '',
+      'Định dạng trả về bắt buộc: [{"id":1,"reasoning":"...","answer":"A"}]',
       'Danh sách câu hỏi:',
       JSON.stringify(compactInput),
     ].join('\n');
+  }
+
+  async function handleTestApiKey() {
+    const key = (dom.geminiApiKeyInput.value || '').trim() || getStoredApiKey();
+    const outEl = dom.apiKeyTestResult;
+    if (!key) {
+      if (outEl) {
+        outEl.className = 'rounded-2xl px-3.5 py-2.5 text-xs border border-[#E6B87D]/35 bg-[#E6B87D]/10 text-[#F6DFBC]';
+        outEl.textContent = 'Vui lòng nhập Gemini API Key vào ô trên trước khi kiểm tra.';
+      }
+      dom.geminiApiKeyInput.focus();
+      return;
+    }
+
+    const btn = dom.btnTestApiKey;
+    if (btn) btn.disabled = true;
+    if (outEl) {
+      outEl.className = 'rounded-2xl px-3.5 py-2.5 text-xs border border-[#7BA3C7]/35 bg-[#7BA3C7]/10 text-[#F2EFE9]';
+      outEl.textContent = `Đang kiểm tra kết nối (${GEMINI_MODELS[0]})...`;
+    }
+
+    const started = Date.now();
+    try {
+      const payload = buildBatchSolvePayload('Trả về JSON {"ok":true}');
+      const { result, usedModel } = await runGeminiWithFallback(key, payload, {
+        expectArray: false,
+        onModelAttempt: (modelName, idx) => {
+          if (outEl && idx > 0) {
+            outEl.textContent = `Đang thử model dự phòng ${modelName}...`;
+          }
+        },
+      });
+      const elapsedSec = ((Date.now() - started) / 1000).toFixed(1);
+      const okFlag = Boolean(result && (result.ok === true || typeof result === 'object'));
+      if (outEl) {
+        outEl.className = 'rounded-2xl px-3.5 py-2.5 text-xs border border-[#7FB086]/45 bg-[#7FB086]/15 text-[#CFE6D2]';
+        outEl.textContent = okFlag
+          ? `✓ Key hoạt động tốt! Model: ${usedModel} (${elapsedSec}s).`
+          : `✓ Kết nối thành công với ${usedModel} (${elapsedSec}s).`;
+      }
+      // Auto-persist verified key cleanly
+      setStoredApiKey(key);
+    } catch (err) {
+      console.error('[QuizStudio Test Key Error]', err);
+      if (outEl) {
+        outEl.className = 'rounded-2xl px-3.5 py-2.5 text-xs border border-[#D97777]/45 bg-[#D97777]/15 text-[#F4C4C4] whitespace-pre-line break-words';
+        outEl.textContent = `✗ Kiểm tra thất bại:\n${err.message}`;
+      }
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   }
 
   async function handleAiAutoSolve() {
@@ -1993,39 +2008,30 @@
     updateWorkspaceMode();
     dom.aiProgressBanner.classList.remove('hidden');
     dom.aiProgressTitle.textContent = `Đang giải ${state.questions.length} câu hỏi trong 1 request...`;
-    dom.aiProgressSubtitle.textContent = `Đang gọi model ${GEMINI_PRIMARY_MODEL} (responseMimeType: application/json)`;
+    dom.aiProgressSubtitle.textContent = `Model: ${GEMINI_MODELS[0]} • responseMimeType: application/json`;
     refreshIcons();
 
     const promptText = buildBatchSolvePrompt(state.questions);
     let results = null;
-    let usedModel = GEMINI_PRIMARY_MODEL;
+    let usedModel = GEMINI_MODELS[0];
 
     try {
-      results = await callGeminiModel(GEMINI_PRIMARY_MODEL, apiKey, promptText, true);
-    } catch (primaryErr) {
-      if (primaryErr.isAuthError || primaryErr.isTimeout || primaryErr.isNetworkError) {
-        console.error('[QuizStudio AI Solve Error]', primaryErr);
-        showToast(`Giải AI thất bại: ${primaryErr.message}`, 'error', 9000);
-      } else {
-        console.warn('Primary model failed, switching to fallback:', primaryErr);
-        usedModel = GEMINI_FALLBACK_MODEL;
-        dom.aiProgressTitle.textContent = `Model chính gặp lỗi — đang chuyển sang ${GEMINI_FALLBACK_MODEL}...`;
-        dom.aiProgressSubtitle.textContent = `Fallback tự động • ${primaryErr.message.slice(0, 90)}`;
-
-        try {
-          results = await callGeminiModel(GEMINI_FALLBACK_MODEL, apiKey, promptText, false);
-        } catch (fallbackErr) {
-          console.error('[QuizStudio AI Solve Failed Both Models]', {
-            primaryError: primaryErr.message,
-            fallbackError: fallbackErr.message,
-          });
-          showToast(
-            `Giải AI thất bại.\n• ${primaryErr.message}\n• ${fallbackErr.message}`,
-            'error',
-            10000
-          );
-        }
-      }
+      const payload = buildBatchSolvePayload(promptText);
+      const out = await runGeminiWithFallback(apiKey, payload, {
+        expectArray: true,
+        onModelAttempt: (modelName, idx, prevErr) => {
+          usedModel = modelName;
+          if (idx > 0) {
+            dom.aiProgressTitle.textContent = `Đang tự động chuyển sang ${modelName}...`;
+            dom.aiProgressSubtitle.textContent = `Fallback (${idx + 1}/${GEMINI_MODELS.length}) • ${String(prevErr || '').slice(0, 90)}`;
+          }
+        },
+      });
+      results = out.result;
+      usedModel = out.usedModel;
+    } catch (err) {
+      console.error('[QuizStudio AI Solve Error]', err);
+      showToast(`Giải AI thất bại:\n• ${err.message}`, 'error', 10000);
     } finally {
       state.isSolvingAI = false;
       dom.aiProgressBanner.classList.add('hidden');
@@ -2708,7 +2714,7 @@
       dom.pdfDropzone.classList.add('is-scanning');
       state.pendingTextQuestions = [];
 
-      const { text, scannedImages, totalPages } = await extractPdfWithScanDetection(file);
+      const { text, scannedPagesCount, totalPages } = await extractPdfWithScanDetection(file);
       dom.pdfDropzone.classList.remove('is-scanning');
       state.rawPdfText = text;
       dom.rawPdfTextarea.value = text;
@@ -2718,20 +2724,32 @@
       state.title = cleanName || 'Đề thi từ PDF';
       dom.examTitleInput.value = state.title;
 
-      // Auto-detected Scanned PDF pages (< 30 characters on a page)
-      if (scannedImages.length > 0) {
+      // Scanned PDF (pages < 30 chars) OR Regex found 0 questions: send raw application/pdf base64 directly (NO canvas!)
+      if (scannedPagesCount > 0 || parsed.questions.length === 0) {
         dom.pdfProgressContainer.classList.add('hidden');
-        state.stagedImages = scannedImages;
-        state.pendingTextQuestions = parsed.questions;
+        const pdfBase64 = await fileToBase64(file);
+        state.stagedImages = [
+          {
+            uid: nextImageUid(),
+            name: file.name,
+            dataUrl: '',
+            base64: pdfBase64,
+            mimeType: 'application/pdf',
+            compressedBytes: file.size || Math.round((pdfBase64.length * 3) / 4),
+            source: 'pdf-direct',
+            totalPages,
+          },
+        ];
+        state.pendingTextQuestions = [];
         renderStagedImages();
 
-        const scanNotice =
-          scannedImages.length === totalPages
-            ? `Phát hiện PDF dạng ảnh scan (${scannedImages.length}/${totalPages} trang có <${SCANNED_PDF_MIN_CHARS} ký tự) — đang chuyển sang AI Vision!`
-            : `Phát hiện ${scannedImages.length}/${totalPages} trang PDF dạng ảnh scan — đang chuyển các trang ảnh sang AI Vision!`;
-        showToast(scanNotice, 'info', 6000);
+        showToast(
+          `Phát hiện PDF dạng scan/đặc biệt (${totalPages} trang) — gửi thẳng file PDF (application/pdf) tới Gemini AI!`,
+          'info',
+          6000
+        );
 
-        const sourceLabel = `${file.name} (PDF Scan ${scannedImages.length}/${totalPages} trang)`;
+        const sourceLabel = `${file.name} (AI PDF • ${totalPages} trang)`;
         if (getStoredApiKey()) {
           await runAIVisionOnStagedImages({
             autoFromPdf: true,
@@ -2740,7 +2758,7 @@
           });
         } else {
           showToast(
-            'Các trang PDF Scan đã được chuyển thành ảnh JPEG ở bên dưới. Nhập Gemini API Key rồi bấm "Quét & Giải bằng AI".',
+            'File PDF đã sẵn sàng bên dưới. Nhập Gemini API Key rồi bấm "Quét & Giải bằng AI".',
             'warning',
             6500
           );
@@ -2753,13 +2771,6 @@
 
       // Standard Text PDF flow
       state.sourceLabel = `${file.name} (${totalPages} trang)`;
-
-      if (parsed.questions.length === 0) {
-        showToast('Không tự tách được câu hỏi từ PDF này. Hãy kiểm tra văn bản thô hoặc chỉnh sửa lại.', 'warning', 6000);
-        dom.pdfProgressContainer.classList.add('hidden');
-        openModal(dom.modalRawText);
-        return;
-      }
 
       state.currentLibraryId = null;
       state.questions = parsed.questions;
@@ -3429,9 +3440,17 @@
     dom.btnOpenSettings.addEventListener('click', () => {
       dom.geminiApiKeyInput.value = getStoredApiKey();
       dom.geminiApiKeyInput.type = 'password';
+      if (dom.apiKeyTestResult) {
+        dom.apiKeyTestResult.className = 'hidden';
+        dom.apiKeyTestResult.textContent = '';
+      }
       openModal(dom.modalSettings);
       dom.geminiApiKeyInput.focus();
     });
+
+    if (dom.btnTestApiKey) {
+      dom.btnTestApiKey.addEventListener('click', handleTestApiKey);
+    }
 
     dom.btnToggleKeyVisibility.addEventListener('click', () => {
       const isHidden = dom.geminiApiKeyInput.type === 'password';
@@ -3481,6 +3500,13 @@
   // BOOTSTRAP
   // =========================================================================
   async function init() {
+    // Defensively unregister any stale Service Workers so users never stay stuck on cached assets
+    if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
+      navigator.serviceWorker.getRegistrations().then((regs) => {
+        regs.forEach((r) => r.unregister().catch(() => {}));
+      }).catch(() => {});
+    }
+
     updateApiKeyStatusUI();
     bindEvents();
     renderAllQuestions();

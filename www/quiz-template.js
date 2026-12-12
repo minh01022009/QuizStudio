@@ -689,28 +689,48 @@
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  html,
+  body,
+  .qs-exam-root {
+    overflow-x: hidden;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
   .ex-header > div {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
     height: auto !important;
-    min-height: 54px;
+    min-height: 52px;
     padding-top: 8px;
     padding-bottom: 8px;
     gap: 6px !important;
   }
 
-  .ex-content-wrap > div {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-    padding-top: 14px !important;
+  .ex-content-wrap > div,
+  .ex-content-wrap > main {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    padding-top: 12px !important;
     gap: 12px !important;
+    box-sizing: border-box;
   }
 
   .ex-card {
-    width: 100%;
-    border-radius: 18px;
-    padding: 15px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 16px;
+    padding: 12px !important;
+    box-sizing: border-box;
+  }
+
+  .ex-card .grid:not(#ex-palette-grid) {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
   }
 
   .ex-q-card > .ex-math-content {
@@ -720,13 +740,13 @@
 
   .ex-option {
     min-height: 48px;
-    padding: 12px 13px !important;
+    padding: 12px !important;
     align-items: center;
   }
 
   .ex-option .ex-math-content {
     font-size: 15px !important;
-    line-height: 1.42 !important;
+    line-height: 1.45 !important;
   }
 
   .ex-btn-gold,
@@ -735,6 +755,7 @@
   .ex-ai-trigger,
   .ex-filter-pill {
     min-height: 44px;
+    font-size: 15px;
     line-height: 1.4;
   }
 
@@ -744,10 +765,11 @@
   }
 
   .ex-modal-box {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
-    padding: 16px !important;
-    border-radius: 20px;
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    padding: 12px !important;
+    border-radius: 18px;
+    box-sizing: border-box;
   }
 }
 

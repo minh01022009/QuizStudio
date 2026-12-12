@@ -3,12 +3,6 @@
   "appName": "QuizStudio",
   "webDir": "www",
   "server": {
-    "androidScheme": "https",
-    "iosScheme": "https"
-  },
-  "plugins": {
-    "CapacitorHttp": {
-      "enabled": true
-    }
+    "androidScheme": "https"
   }
 }

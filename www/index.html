@@ -43,8 +43,8 @@
   <!-- Canvas-Confetti CDN -->
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 
-  <!-- Cozy Astronomy Styles -->
-  <link rel="stylesheet" href="style.css" />
+  <!-- Cozy Astronomy Styles (v2.0 cache-busted) -->
+  <link rel="stylesheet" href="style.css?v=2.0" />
 </head>
 <body class="font-sans antialiased selection:bg-[#E6B87D]/25 selection:text-[#F2EFE9] min-h-screen overflow-x-hidden">
 
@@ -82,15 +82,13 @@
       <header class="floating-pill-nav flex items-center justify-between gap-2 sm:gap-4">
 
         <!-- Brand -->
-        <button id="btn-brand-home" type="button" class="flex items-center gap-2.5 min-w-0 text-left group pl-1">
+        <button id="btn-brand-home" type="button" class="flex items-center gap-2 min-w-0 text-left group pl-1">
           <div id="brand-logo-wrap" class="w-9 h-9 rounded-full bg-[#18202E] border border-[#E6B87D]/30 flex items-center justify-center shrink-0 overflow-hidden shadow-inner">
             <i data-lucide="compass" class="w-4 h-4 text-[#E6B87D]"></i>
           </div>
-          <div class="min-w-0 hidden sm:block">
-            <div class="flex items-center gap-1.5">
-              <span id="brand-name-text" class="font-semibold tracking-tight text-[#F2EFE9] text-sm truncate max-w-[140px]">QuizStudio</span>
-              <span class="text-[10px] font-mono text-[#98A0B0]">v1.3</span>
-            </div>
+          <div class="min-w-0 flex items-center gap-1.5">
+            <span id="brand-name-text" class="hidden sm:inline font-semibold tracking-tight text-[#F2EFE9] text-sm truncate max-w-[140px]">QuizStudio</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#E6B87D]/15 border border-[#E6B87D]/35 text-[#E6B87D] shrink-0">v2.0</span>
           </div>
         </button>
 
@@ -448,6 +446,11 @@
       </section>
 
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -473,24 +476,34 @@
       <div class="space-y-3.5">
         <div>
           <label for="gemini-api-key-input" class="block text-xs font-medium text-[#98A0B0] mb-1.5">Google AI Studio API Key</label>
-          <div class="relative">
-            <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="AIzaSy..."
-              class="studio-input w-full text-sm font-mono px-3.5 py-2.5 pr-10 rounded-2xl" />
-            <button id="btn-toggle-key-visibility" type="button"
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-[#98A0B0] hover:text-[#F2EFE9] p-1" title="Hiện / Ẩn API Key">
-              <i data-lucide="eye" class="w-4 h-4"></i>
+          <div class="flex items-stretch gap-2">
+            <div class="relative flex-1 min-w-0">
+              <input id="gemini-api-key-input" type="password" autocomplete="off" placeholder="AIzaSy..."
+                class="studio-input w-full text-sm font-mono px-3.5 py-2.5 pr-10 rounded-2xl" />
+              <button id="btn-toggle-key-visibility" type="button"
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-[#98A0B0] hover:text-[#F2EFE9] p-1" title="Hiện / Ẩn API Key">
+                <i data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button id="btn-test-api-key" type="button"
+              class="btn-celestial px-3.5 py-2 rounded-2xl text-xs font-semibold shrink-0 inline-flex items-center justify-center gap-1.5 disabled:opacity-45"
+              title="Gửi thử 1 request siêu ngắn để kiểm tra API Key">
+              <i data-lucide="zap" class="w-3.5 h-3.5 text-[#E6B87D]"></i>
+              <span>Test Key</span>
             </button>
           </div>
         </div>
 
+        <div id="api-key-test-result" class="hidden"></div>
+
         <div class="rounded-2xl bg-[#0D1117]/55 border border-[#FFF8E7]/10 p-3.5 text-xs text-[#98A0B0] space-y-1.5">
-          <div class="flex items-center justify-between">
-            <span>Model chính:</span>
-            <code class="font-mono text-[#E6B87D]">gemini-2.5-flash</code>
+          <div class="flex items-center justify-between gap-2">
+            <span class="shrink-0">Thứ tự model:</span>
+            <code class="font-mono text-[11px] text-[#E6B87D] text-right">3.5-flash-lite → 3.8-flash → 3.6-flash</code>
           </div>
-          <div class="flex items-center justify-between">
-            <span>Chế độ tốc độ:</span>
-            <code class="font-mono text-[#7BA3C7]">thinkingBudget: 0 • 45s timeout</code>
+          <div class="flex items-center justify-between gap-2">
+            <span>Cấu hình JSON:</span>
+            <code class="font-mono text-[11px] text-[#7BA3C7]">Gemini 3.x REST • 45s timeout</code>
           </div>
           <p class="text-[11px] text-[#6C7485] pt-1.5 border-t border-[#FFF8E7]/10">
             Hỗ trợ tự nhận Key nếu mở đường dẫn kèm <code class="font-mono text-[#98A0B0]">#key=...</code>
@@ -512,6 +525,11 @@
         </div>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -630,6 +648,11 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -682,6 +705,11 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -712,6 +740,11 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -765,6 +798,11 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- ========================================================= -->
@@ -794,6 +832,11 @@
         </button>
       </div>
     </div>
+
+    <!-- Subtle Version Footer -->
+    <footer class="text-center pb-6 text-[11px] font-mono text-[#6C7485]">
+      QuizStudio <span class="text-[#E6B87D]">v2.0</span>
+    </footer>
   </div>
 
   <!-- Toast Stack (Positioned cleanly above the Soundscape pill + iOS Safe Area) -->
@@ -1001,9 +1044,9 @@
 
   </div>
 
-  <!-- App Modules -->
-  <script src="quiz-template.js"></script>
-  <script src="soundscape.js"></script>
-  <script src="app.js"></script>
+  <!-- App Modules (v2.0 cache-busted) -->
+  <script src="quiz-template.js?v=2.0"></script>
+  <script src="soundscape.js?v=2.0"></script>
+  <script src="app.js?v=2.0"></script>
 </body>
 </html>

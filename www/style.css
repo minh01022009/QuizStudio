@@ -1172,37 +1172,71 @@ button:active:not(:disabled),
 }
 
 /* ==========================================================================
-   MOBILE RESPONSIVE (<= 640px) & iOS SAFE AREA POLISH (PC untouched)
+   MOBILE RESPONSIVE (<= 768px) & iOS SAFE AREA POLISH (v2.0 — PC untouched)
    ========================================================================== */
-@media (max-width: 640px) {
-  /* 1. Roomy edge-to-edge mobile spacing */
-  #studio-root > div:not(.floating-nav-wrap) {
-    padding-left: 10px !important;
-    padding-right: 10px !important;
-    padding-top: 16px !important;
+@media (max-width: 768px) {
+  html,
+  body {
+    overflow-x: hidden;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  /* 1. Edge-to-edge roomy mobile containers (8px outer margin, 12px card padding) */
+  #studio-root {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  #studio-root > div.flex-1 {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    padding-top: 14px !important;
+    box-sizing: border-box;
+  }
+
+  #view-import,
+  #view-studio,
+  #view-library,
+  #studio-empty-state {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    box-sizing: border-box;
   }
 
   .cozy-card,
   .question-card,
-  .library-card {
-    width: 100%;
-    border-radius: 18px;
-    padding: 15px !important;
+  .library-card,
+  .orbital-dropzone {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-radius: 16px;
+    padding: 12px !important;
+    box-sizing: border-box;
   }
 
   .orbital-dropzone {
-    width: 100%;
-    border-radius: 20px;
-    padding: 24px 14px !important;
+    padding: 20px 12px !important;
   }
 
-  /* 2. Stack multi-column layouts cleanly to 1 column (keep compact palette & thumb grids) */
+  /* 2. Force ALL multi-column layouts to 1 spacious vertical column (keep numbered palette grid) */
   .question-card .grid,
   .library-card .grid,
+  #library-list-container,
   #modal-customize .grid,
+  #modal-settings .grid,
   #studio-workspace aside .grid:not(#question-palette) {
     grid-template-columns: 1fr !important;
     gap: 10px !important;
+  }
+
+  #studio-workspace {
+    gap: 12px !important;
   }
 
   #studio-workspace > main > .cozy-card {
@@ -1213,37 +1247,52 @@ button:active:not(:disabled),
 
   #studio-workspace > main > .cozy-card > div:last-child {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
     gap: 8px;
     width: 100%;
   }
 
-  #studio-workspace > main > .cozy-card > div:last-child .btn-icon {
+  #studio-workspace > main > .cozy-card > div:last-child button {
     width: 100%;
+    justify-content: center;
     border-radius: 9999px;
   }
 
+  .orbital-dropzone .flex-wrap,
   #image-staging-panel > div:first-child,
-  #image-staging-panel > div:last-child {
+  #image-staging-panel > div:last-child,
+  #modal-settings .flex.items-stretch {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
   }
 
-  /* 3. Compact, single-row horizontally scrollable Floating Pill Navbar */
+  .orbital-dropzone .flex-wrap button,
+  #image-staging-panel > div:last-child button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* 3. Compact single-row Floating Pill Navbar with smooth horizontal scroll */
   .floating-nav-wrap {
-    padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+    width: 100%;
+    max-width: 100%;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(8px, env(safe-area-inset-right, 0px)) 0 max(8px, env(safe-area-inset-left, 0px));
+    box-sizing: border-box;
   }
 
   .floating-pill-nav {
+    width: 100%;
+    max-width: 100%;
     padding: 5px 8px;
     gap: 6px;
     border-radius: 9999px;
+    box-sizing: border-box;
   }
 
   #brand-logo-wrap {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .nav-tabs-track {
@@ -1262,7 +1311,7 @@ button:active:not(:disabled),
 
   .nav-tab-btn {
     padding: 6px 11px;
-    font-size: 12.5px;
+    font-size: 13px;
     gap: 5px;
     min-height: 34px;
     flex-shrink: 0;
@@ -1273,7 +1322,7 @@ button:active:not(:disabled),
     height: 34px;
   }
 
-  /* 4. Comfortable touch typography (15-16px) & >=44px tap targets */
+  /* 4. Comfortable 15-16px typography & >=44px touch targets */
   .question-card [data-dblclick-edit] {
     font-size: 16px !important;
     line-height: 1.48 !important;
@@ -1281,13 +1330,13 @@ button:active:not(:disabled),
 
   .studio-option {
     min-height: 48px;
-    padding: 12px 13px !important;
+    padding: 12px !important;
     align-items: center;
   }
 
   .studio-option .studio-math-node {
     font-size: 15px !important;
-    line-height: 1.42 !important;
+    line-height: 1.45 !important;
   }
 
   .btn-gold,
@@ -1297,6 +1346,7 @@ button:active:not(:disabled),
   .btn-coral-ghost,
   .studio-input {
     min-height: 44px;
+    font-size: 15px;
     line-height: 1.4;
   }
 
@@ -1307,18 +1357,19 @@ button:active:not(:disabled),
 
   .cozy-accordion-trigger {
     min-height: 44px;
+    font-size: 14px;
   }
 
-  /* Soundscape Widget, Toasts & Modals stay strictly within viewport */
+  /* Soundscape Widget, Toasts & Modals flush within viewport */
   .sound-widget-wrap {
-    right: 12px;
-    left: 12px;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    right: 8px;
+    left: 8px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   .sound-panel {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
   }
 
   .sound-pill-trigger {
@@ -1326,23 +1377,24 @@ button:active:not(:disabled),
   }
 
   .toast-stack {
-    right: 12px;
-    left: 12px;
-    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
-    max-width: calc(100vw - 24px);
+    right: 8px;
+    left: 8px;
+    bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 16px);
   }
 
   .modal-backdrop {
-    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px));
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
   }
 
   .modal-panel {
-    width: calc(100vw - 24px);
-    max-width: calc(100vw - 24px);
-    max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: 16px !important;
-    border-radius: 20px;
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 16px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 12px !important;
+    border-radius: 18px;
     overflow-y: auto;
+    box-sizing: border-box;
   }
 }
 
