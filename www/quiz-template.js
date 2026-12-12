@@ -689,10 +689,65 @@
   to { opacity: 1; transform: translateX(0); }
 }
 
-@media (max-width: 639px) {
+@media (max-width: 640px) {
+  .ex-header > div {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    height: auto !important;
+    min-height: 54px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    gap: 6px !important;
+  }
+
+  .ex-content-wrap > div {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 14px !important;
+    gap: 12px !important;
+  }
+
+  .ex-card {
+    width: 100%;
+    border-radius: 18px;
+    padding: 15px !important;
+  }
+
+  .ex-q-card > .ex-math-content {
+    font-size: 16px !important;
+    line-height: 1.48 !important;
+  }
+
+  .ex-option {
+    min-height: 48px;
+    padding: 12px 13px !important;
+    align-items: center;
+  }
+
+  .ex-option .ex-math-content {
+    font-size: 15px !important;
+    line-height: 1.42 !important;
+  }
+
+  .ex-btn-gold,
+  .ex-btn-sage,
+  .ex-lobby-card,
+  .ex-ai-trigger,
+  .ex-filter-pill {
+    min-height: 44px;
+    line-height: 1.4;
+  }
+
+  .ex-pal-btn {
+    height: 40px;
+    font-size: 13px;
+  }
+
   .ex-modal-box {
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
+    padding: 16px !important;
+    border-radius: 20px;
   }
 }
 

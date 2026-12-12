@@ -1172,19 +1172,144 @@ button:active:not(:disabled),
 }
 
 /* ==========================================================================
-   MOBILE RESPONSIVE (< 640px) & iOS SAFE AREA POLISH
+   MOBILE RESPONSIVE (<= 640px) & iOS SAFE AREA POLISH (PC untouched)
    ========================================================================== */
-@media (max-width: 639px) {
+@media (max-width: 640px) {
+  /* 1. Roomy edge-to-edge mobile spacing */
+  #studio-root > div:not(.floating-nav-wrap) {
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+    padding-top: 16px !important;
+  }
+
+  .cozy-card,
+  .question-card,
+  .library-card {
+    width: 100%;
+    border-radius: 18px;
+    padding: 15px !important;
+  }
+
+  .orbital-dropzone {
+    width: 100%;
+    border-radius: 20px;
+    padding: 24px 14px !important;
+  }
+
+  /* 2. Stack multi-column layouts cleanly to 1 column (keep compact palette & thumb grids) */
+  .question-card .grid,
+  .library-card .grid,
+  #modal-customize .grid,
+  #studio-workspace aside .grid:not(#question-palette) {
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+  }
+
+  #studio-workspace > main > .cozy-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  #studio-workspace > main > .cozy-card > div:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  #studio-workspace > main > .cozy-card > div:last-child .btn-icon {
+    width: 100%;
+    border-radius: 9999px;
+  }
+
+  #image-staging-panel > div:first-child,
+  #image-staging-panel > div:last-child {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  /* 3. Compact, single-row horizontally scrollable Floating Pill Navbar */
+  .floating-nav-wrap {
+    padding: calc(8px + env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px)) 0 max(10px, env(safe-area-inset-left, 0px));
+  }
+
   .floating-pill-nav {
-    padding: 6px 8px;
+    padding: 5px 8px;
+    gap: 6px;
+    border-radius: 9999px;
+  }
+
+  #brand-logo-wrap {
+    width: 32px;
+    height: 32px;
+  }
+
+  .nav-tabs-track {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 3px;
+  }
+
+  .nav-tabs-track::-webkit-scrollbar {
+    display: none;
   }
 
   .nav-tab-btn {
     padding: 6px 11px;
-    font-size: 12px;
+    font-size: 12.5px;
     gap: 5px;
+    min-height: 34px;
+    flex-shrink: 0;
   }
 
+  .floating-pill-nav .btn-icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  /* 4. Comfortable touch typography (15-16px) & >=44px tap targets */
+  .question-card [data-dblclick-edit] {
+    font-size: 16px !important;
+    line-height: 1.48 !important;
+  }
+
+  .studio-option {
+    min-height: 48px;
+    padding: 12px 13px !important;
+    align-items: center;
+  }
+
+  .studio-option .studio-math-node {
+    font-size: 15px !important;
+    line-height: 1.42 !important;
+  }
+
+  .btn-gold,
+  .btn-celestial,
+  .btn-sage,
+  .btn-ghost,
+  .btn-coral-ghost,
+  .studio-input {
+    min-height: 44px;
+    line-height: 1.4;
+  }
+
+  .palette-item {
+    height: 40px;
+    font-size: 13px;
+  }
+
+  .cozy-accordion-trigger {
+    min-height: 44px;
+  }
+
+  /* Soundscape Widget, Toasts & Modals stay strictly within viewport */
   .sound-widget-wrap {
     right: 12px;
     left: 12px;
@@ -1196,10 +1321,14 @@ button:active:not(:disabled),
     max-width: calc(100vw - 24px);
   }
 
+  .sound-pill-trigger {
+    min-height: 44px;
+  }
+
   .toast-stack {
     right: 12px;
     left: 12px;
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
     max-width: calc(100vw - 24px);
   }
 
@@ -1211,6 +1340,8 @@ button:active:not(:disabled),
     width: calc(100vw - 24px);
     max-width: calc(100vw - 24px);
     max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    padding: 16px !important;
+    border-radius: 20px;
     overflow-y: auto;
   }
 }
